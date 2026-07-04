@@ -1,4 +1,4 @@
-// Auto-generated from ace15 xtensa-modules.c (libisa). Do not edit.
+// Auto-generated from the target core's xtensa-modules.c (Tensilica libisa). Do not edit.
 // XTENSA_BUNDLE_ENC(LLVMName, len, {template bytes}, nOperands, {ops...})
 XTENSA_BUNDLE_ENC(AE_ABS32_HIFI3, 11, {0xbf,0x00,0x70,0x16,0x7d,0x02,0x6c,0x64,0xc7,0x77,0x39}, 2, {{0,1,{12,13,14,15},4}, {1,1,{8,9,10,11},4}})
 XTENSA_BUNDLE_ENC(AE_ABS64S_HIFI3, 11, {0xbf,0x00,0x70,0x16,0xed,0x00,0x6c,0x64,0xc7,0x77,0x39}, 2, {{0,1,{12,13,14,15},4}, {1,1,{8,9,10,11},4}})
