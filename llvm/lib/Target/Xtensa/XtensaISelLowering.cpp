@@ -271,10 +271,14 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
         setOperationAction(ISD::FMA, VT, Legal);
         setOperationAction(ISD::FMUL, VT, Legal);
         setOperationAction(ISD::FNEG, VT, Legal);
-        // Hardware FP divide and square-root use Newton-Raphson iteration
-        // sequences (DIV0_S/MADDN_S/RECIP0_S/DIVN_S and SQRT0_S/RSQRT0_S).
-        setOperationAction(ISD::FDIV,  VT, Custom);
-        setOperationAction(ISD::FSQRT, VT, Custom);
+        // FP divide and square-root are lowered to libcalls (__divsf3 / sqrtf).
+        // The Newton-Raphson seed instructions (RECIP0_S/NEXP01_S/SQRT0_S/
+        // RSQRT0_S) are FLIX-bundle-only on configs such as ace30_LX7HiFi4_PIF
+        // (they have no standalone 24-bit encoding), and the inline sequence is
+        // not correctly-rounded IEEE, so emitting them inline produces illegal
+        // instructions. This matches the Cadence xt-clang reference codegen.
+        setOperationAction(ISD::FDIV,  VT, Expand);
+        setOperationAction(ISD::FSQRT, VT, Expand);
       } else {
         setOperationAction(ISD::FABS, VT, Expand);
         setOperationAction(ISD::FADD, VT, Expand);
