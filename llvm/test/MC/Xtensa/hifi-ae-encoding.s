@@ -32,3 +32,14 @@ ae_abs64 aed5, aed4
 # CHECK-INST: ae_slai64 aed0, aed1, 3
 # CHECK: encoding: [0x14,0x03,0x88]
 ae_slai64 aed0, aed1, 3
+
+# AE_SRAI64 -- 64-bit shift-right immediate (imm >= 16)
+# CHECK-INST: ae_srai64 aed0, aed0, 32
+# CHECK: encoding: [0x04,0x00,0x8e]
+ae_srai64 aed0, aed0, 32
+
+# AE_SRAI32 -- 32-bit shift-right immediate
+# CHECK-INST: ae_srai32 aed0, aed0, 4
+# CHECK: encoding: [0x04,0x04,0x9e]
+ae_srai32 aed0, aed0, 4
+

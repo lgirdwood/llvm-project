@@ -401,6 +401,52 @@ static bool isBranchMCInst(const MCInst &Inst, const MCInstrInfo &MCII) {
          MCII.get(Inst.getOpcode()).isUnconditionalBranch();
 }
 
+static bool needsByteSwap(unsigned Opcode) {
+  switch (Opcode) {
+  // AE_Sel_Inst / XtensaInst24 classes — byte swap
+  case Xtensa::AE_SEL16I:
+  case Xtensa::AE_SEL32_HH_Pseudo_HIFI3:
+  case Xtensa::AE_SEL32_HL_Pseudo_HIFI3:
+  case Xtensa::AE_SEL32_LH_Pseudo_HIFI3:
+  case Xtensa::AE_SEL32_LL_Pseudo_HIFI3:
+  case Xtensa::AE_SELP24_HH_Pseudo_HIFI3:
+  case Xtensa::AE_SELP24_LH_Pseudo_HIFI3:
+  case Xtensa::AE_S16_0_XP:
+  // RRR_AE_SHIFT_Inst / RRR_AE_SHIFT64_Inst classes — byte swap
+  case Xtensa::AE_SRAI64_HIFI3:
+  case Xtensa::AE_SLAI32_HIFI3:
+  case Xtensa::AE_SLAI32S_HIFI3:
+  case Xtensa::AE_SRAI32_HIFI3:
+  case Xtensa::AE_SRAI32R_HIFI3:
+  case Xtensa::AE_SLAI24S:
+  case Xtensa::AE_SLAI64:
+  case Xtensa::AE_SEXT32X2D16_32:
+    return true;
+  default:
+    return false;
+  }
+}
+
+static bool needsNibbleRearrange(unsigned Opcode) {
+  switch (Opcode) {
+  // RRR_AE_Inst class — nibble rearrangement
+  case Xtensa::AE_ADD24S:
+  case Xtensa::AE_CVT48A32:
+  case Xtensa::AE_CVTP24A16X2_LL:
+  case Xtensa::AE_MOV:
+  case Xtensa::AE_SLAA16S:
+  case Xtensa::AE_SLAA32:
+  case Xtensa::AE_SLAA64:
+  case Xtensa::AE_SRAA32S:
+  case Xtensa::AE_SRAA64:
+  case Xtensa::AE_SRAAQ56:
+  case Xtensa::AE_S32X2_XC:
+    return true;
+  default:
+    return false;
+  }
+}
+
 bool XtensaMCCodeEmitter::isStandaloneHiFiInstr(const MCInst &MI, StringRef Name,
                                                 const MCSubtargetInfo &STI) const {
   bool IsStandalone = false;
@@ -680,11 +726,11 @@ bool XtensaMCCodeEmitter::isStandaloneHiFiInstr(const MCInst &MI, StringRef Name
     APInt Scratch(128, 0);
     getBinaryCodeForInstr(MI, LocalFixups, InstBits, Scratch, STI);
     unsigned Low4 = InstBits.extractBitsAsZExtValue(4, 0);
-    // For RRR_AE_Inst instructions that undergo nibble rearrangement,
-    // Inst{3:0} holds op_7_4 (which ends up in byte2[7:4]), not the
-    // actual byte0 low nibble.  The real byte0[3:0] after rearrangement
-    // comes from Inst{19:16}.  Check the rearranged value instead.
-    if (MI.getOpcode() == Xtensa::AE_S32X2_XC)
+    // For RRR_AE_Inst instructions and byte-swapped instructions (e.g. shifts),
+    // Inst{3:0} holds op_7_4 or immediate bits (which end up in byte2), not the
+    // actual byte0 low nibble. The real byte0[3:0] after rearrangement/swap
+    // comes from Inst{19:16}. Check the rearranged value instead.
+    if (needsNibbleRearrange(MI.getOpcode()) || needsByteSwap(MI.getOpcode()))
       Low4 = InstBits.extractBitsAsZExtValue(4, 16);
     if (Low4 >= 12) {
       return false;
@@ -2620,48 +2666,8 @@ void XtensaMCCodeEmitter::encodeInstruction(const MCInst &MI,
   // AE_Sel_Inst, XtensaInst24, RRR_AE_SHIFT_Inst, RRR_AE_SHIFT64_Inst:
   //   simple byte0 <-> byte2 swap
   if (Size == 3) {
-    bool NeedNibbleRearrange = false;
-    bool NeedByteSwap = false;
-
-    switch (Opcode) {
-    // RRR_AE_Inst class — nibble rearrangement
-    case Xtensa::AE_ADD24S:
-    case Xtensa::AE_CVT48A32:
-    case Xtensa::AE_CVTP24A16X2_LL:
-    case Xtensa::AE_MOV:
-    case Xtensa::AE_SLAA16S:
-    case Xtensa::AE_SLAA32:
-    case Xtensa::AE_SLAA64:
-    case Xtensa::AE_SRAA32S:
-    case Xtensa::AE_SRAA64:
-    case Xtensa::AE_SRAAQ56:
-    case Xtensa::AE_S32X2_XC:
-      NeedNibbleRearrange = true;
-      break;
-
-    // AE_Sel_Inst / XtensaInst24 classes — byte swap
-    case Xtensa::AE_SEL16I:
-    case Xtensa::AE_SEL32_HH_Pseudo_HIFI3:
-    case Xtensa::AE_SEL32_HL_Pseudo_HIFI3:
-    case Xtensa::AE_SEL32_LH_Pseudo_HIFI3:
-    case Xtensa::AE_SEL32_LL_Pseudo_HIFI3:
-    case Xtensa::AE_SELP24_HH_Pseudo_HIFI3:
-    case Xtensa::AE_SELP24_LH_Pseudo_HIFI3:
-    case Xtensa::AE_S16_0_XP:
-    // RRR_AE_SHIFT_Inst / RRR_AE_SHIFT64_Inst classes — byte swap
-    case Xtensa::AE_SRAI64_HIFI3:
-    case Xtensa::AE_SLAI32_HIFI3:
-    case Xtensa::AE_SLAI32S_HIFI3:
-    case Xtensa::AE_SRAI32_HIFI3:
-    case Xtensa::AE_SRAI32R_HIFI3:
-    case Xtensa::AE_SLAI24S:
-    case Xtensa::AE_SLAI64:
-    case Xtensa::AE_SEXT32X2D16_32:
-      NeedByteSwap = true;
-      break;
-    default:
-      break;
-    }
+    bool NeedNibbleRearrange = needsNibbleRearrange(Opcode);
+    bool NeedByteSwap = needsByteSwap(Opcode);
 
     if (NeedNibbleRearrange) {
       uint32_t Val = Inst.extractBitsAsZExtValue(24, 0);
