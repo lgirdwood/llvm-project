@@ -1161,8 +1161,10 @@ bool DAGTypeLegalizer::SoftenFloatOperand(SDNode *N, unsigned OpNo) {
 #endif
     report_fatal_error("Do not know how to soften this operator's operand!");
 
-  case ISD::BITCAST:     Res = SoftenFloatOp_BITCAST(N); break;
-  case ISD::BR_CC:       Res = SoftenFloatOp_BR_CC(N); break;
+  case ISD::BITCAST:           Res = SoftenFloatOp_BITCAST(N); break;
+  case ISD::BUILD_VECTOR:      Res = SoftenFloatOp_BUILD_VECTOR(N); break;
+  case ISD::INSERT_VECTOR_ELT: Res = SoftenFloatOp_INSERT_VECTOR_ELT(N); break;
+  case ISD::BR_CC:             Res = SoftenFloatOp_BR_CC(N); break;
   case ISD::STRICT_FP_TO_FP16:
   case ISD::FP_TO_FP16:  // Same as FP_ROUND for softening purposes
   case ISD::FP_TO_BF16:
@@ -1223,6 +1225,29 @@ SDValue DAGTypeLegalizer::SoftenFloatOp_BITCAST(SDNode *N) {
   SDValue Op0 = GetSoftenedFloat(N->getOperand(0));
 
   return DAG.getNode(ISD::BITCAST, SDLoc(N), N->getValueType(0), Op0);
+}
+
+SDValue DAGTypeLegalizer::SoftenFloatOp_BUILD_VECTOR(SDNode *N) {
+  EVT VecVT = N->getValueType(0);
+  EVT IntVecVT = VecVT.changeVectorElementTypeToInteger();
+  SDLoc dl(N);
+  SmallVector<SDValue, 8> Ops;
+  Ops.reserve(N->getNumOperands());
+  for (const SDValue &Op : N->op_values())
+    Ops.push_back(GetSoftenedFloat(Op));
+  SDValue IntVec = DAG.getBuildVector(IntVecVT, dl, Ops);
+  return DAG.getNode(ISD::BITCAST, dl, VecVT, IntVec);
+}
+
+SDValue DAGTypeLegalizer::SoftenFloatOp_INSERT_VECTOR_ELT(SDNode *N) {
+  EVT VecVT = N->getValueType(0);
+  EVT IntVecVT = VecVT.changeVectorElementTypeToInteger();
+  SDLoc dl(N);
+  SDValue Vec = DAG.getNode(ISD::BITCAST, dl, IntVecVT, N->getOperand(0));
+  SDValue Elt = GetSoftenedFloat(N->getOperand(1));
+  SDValue Res = DAG.getNode(ISD::INSERT_VECTOR_ELT, dl, IntVecVT, Vec, Elt,
+                            N->getOperand(2));
+  return DAG.getNode(ISD::BITCAST, dl, VecVT, Res);
 }
 
 SDValue DAGTypeLegalizer::SoftenFloatOp_FP_ROUND(SDNode *N) {

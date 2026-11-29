@@ -73,21 +73,56 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
     // types are legal. The Clang codegen bitcasts i64 builtins to/from these.
     addRegisterClass(MVT::v2i32, &Xtensa::AEDRRegClass);
     addRegisterClass(MVT::v4i16, &Xtensa::AEDRRegClass);
-    if (Subtarget.hasHIFI4VFPU() || Subtarget.hasHIFI5VFPU())
+    SmallVector<MVT, 3> AEDRVecTypes = {MVT::v2i32, MVT::v4i16};
+    // Register v2f32 whenever HiFi4/HiFi5 VFPU is enabled (independent of
+    // scalar SingleFloat FPU, e.g. when -fp is passed for AEDR-only VFPU).
+    // All general vector ops on v2f32 are marked Expand so non-VFPU code
+    // scalarizes cleanly on both hard-float and soft-float configurations.
+    if (Subtarget.hasHIFI4VFPU() || Subtarget.hasHIFI5VFPU()) {
       addRegisterClass(MVT::v2f32, &Xtensa::AEDRRegClass);
+      AEDRVecTypes.push_back(MVT::v2f32);
+    }
     // Expand all operations on vector types except those with explicit patterns
-    // (bitcast, extractelt, intrinsics). The AEDR register class is used only
-    // for HiFi intrinsics, not general vector arithmetic.
-    for (auto VT : {MVT::v2i32, MVT::v4i16, MVT::v2f32}) {
+    // (bitcast, build_vector, extractelt, intrinsics). The AEDR register class
+    // is used only for HiFi/VFPU intrinsics, not general vector arithmetic.
+    for (MVT VT : AEDRVecTypes) {
       setOperationAction(ISD::ADD, VT, Expand);
       setOperationAction(ISD::SUB, VT, Expand);
       setOperationAction(ISD::MUL, VT, Expand);
+      setOperationAction(ISD::SDIV, VT, Expand);
+      setOperationAction(ISD::UDIV, VT, Expand);
+      setOperationAction(ISD::SREM, VT, Expand);
+      setOperationAction(ISD::UREM, VT, Expand);
       setOperationAction(ISD::AND, VT, Expand);
       setOperationAction(ISD::OR, VT, Expand);
       setOperationAction(ISD::XOR, VT, Expand);
       setOperationAction(ISD::SHL, VT, Expand);
       setOperationAction(ISD::SRA, VT, Expand);
       setOperationAction(ISD::SRL, VT, Expand);
+      setOperationAction(ISD::SMIN, VT, Expand);
+      setOperationAction(ISD::SMAX, VT, Expand);
+      setOperationAction(ISD::UMIN, VT, Expand);
+      setOperationAction(ISD::UMAX, VT, Expand);
+      setOperationAction(ISD::ABS, VT, Expand);
+      if (VT == MVT::v2f32) {
+        for (unsigned Op :
+             {ISD::FADD,       ISD::FSUB,        ISD::FMUL,
+              ISD::FDIV,       ISD::FREM,        ISD::FMA,
+              ISD::FNEG,       ISD::FABS,        ISD::FSQRT,
+              ISD::FCOPYSIGN,  ISD::FMINNUM,     ISD::FMAXNUM,
+              ISD::FMINIMUM,   ISD::FMAXIMUM,    ISD::FMINIMUMNUM,
+              ISD::FMAXIMUMNUM, ISD::FP_TO_SINT, ISD::FP_TO_UINT,
+              ISD::SINT_TO_FP, ISD::UINT_TO_FP,  ISD::FP_TO_SINT_SAT,
+              ISD::FP_TO_UINT_SAT, ISD::FTRUNC,  ISD::FFLOOR,
+              ISD::FCEIL,      ISD::FRINT,       ISD::FNEARBYINT,
+              ISD::FROUND,     ISD::FROUNDEVEN,  ISD::FP_ROUND,
+              ISD::FP_EXTEND,  ISD::FSIN,        ISD::FCOS,
+              ISD::FPOW,       ISD::VECREDUCE_FADD, ISD::VECREDUCE_FMUL,
+              ISD::VECREDUCE_FMAX, ISD::VECREDUCE_FMIN,
+              ISD::VECREDUCE_FMAXIMUM, ISD::VECREDUCE_FMINIMUM}) {
+          setOperationAction(Op, VT, Expand);
+        }
+      }
       setOperationAction(ISD::VECTOR_SHUFFLE, VT, Expand);
       setOperationAction(ISD::INSERT_VECTOR_ELT, VT, Expand);
       setOperationAction(ISD::CONCAT_VECTORS, VT, Expand);
@@ -95,18 +130,19 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
       setOperationAction(ISD::ZERO_EXTEND, VT, Expand);
       setOperationAction(ISD::ANY_EXTEND, VT, Expand);
       setOperationAction(ISD::SELECT, VT, Expand);
+      setOperationAction(ISD::VSELECT, VT, Expand);
       setOperationAction(ISD::SELECT_CC, VT, Expand);
       setOperationAction(ISD::SETCC, VT, Expand);
       setOperationAction(ISD::TRUNCATE, VT, Expand);
-      // BITCAST between v2i32/v4i16 and i64 must be Legal; otherwise the
+      // BITCAST between v2i32/v4i16/v2f32 and i64 must be Legal; otherwise the
       // type legalizer attempts to scalarize the vector (via BUILD_VECTOR /
-      // EXTRACT_VECTOR_ELT) which are also Expand, creating an infinite loop.
+      // EXTRACT_VECTOR_ELT) which would loop.
       setOperationAction(ISD::BITCAST, VT, Legal);
       // BUILD_VECTOR and EXTRACT_VECTOR_ELT set to Custom so we can lower
       // them to reg-pair operations when needed, rather than looping.
       setOperationAction(ISD::BUILD_VECTOR, VT, Custom);
       setOperationAction(ISD::EXTRACT_VECTOR_ELT, VT, Custom);
-      // Load/Store of these vector types is legal since they fit in AEDR regs
+      // Load/Store of these vector types is expanded via scalar loads/stores.
       setOperationAction(ISD::LOAD, VT, Expand);
       setOperationAction(ISD::STORE, VT, Expand);
       setTruncStoreAction(VT, MVT::v2i16, Expand);
@@ -116,6 +152,15 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
       setLoadExtAction(ISD::ZEXTLOAD, VT, MVT::v2i16, Expand);
       setLoadExtAction(ISD::SEXTLOAD, VT, MVT::v2i16, Expand);
     }
+    addRegisterClass(MVT::v1i64, &Xtensa::VALIGNRegClass);
+    for (auto Op : {ISD::ADD, ISD::SUB, ISD::MUL, ISD::AND, ISD::OR, ISD::XOR,
+                    ISD::SHL, ISD::SRA, ISD::SRL, ISD::VECTOR_SHUFFLE,
+                    ISD::INSERT_VECTOR_ELT, ISD::CONCAT_VECTORS,
+                    ISD::SIGN_EXTEND, ISD::ZERO_EXTEND, ISD::ANY_EXTEND,
+                    ISD::SELECT, ISD::VSELECT, ISD::SELECT_CC, ISD::SETCC,
+                    ISD::TRUNCATE, ISD::BUILD_VECTOR, ISD::EXTRACT_VECTOR_ELT,
+                    ISD::BITCAST})
+      setOperationAction(Op, MVT::v1i64, Expand);
     // Combine ae_s32_l_ip with out-of-range immediates to ae_s32_l_xp.
     setTargetDAGCombine(ISD::INTRINSIC_W_CHAIN);
   }
@@ -271,14 +316,11 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
         setOperationAction(ISD::FMA, VT, Legal);
         setOperationAction(ISD::FMUL, VT, Legal);
         setOperationAction(ISD::FNEG, VT, Legal);
-        // FP divide and square-root are lowered to libcalls (__divsf3 / sqrtf).
-        // The Newton-Raphson seed instructions (RECIP0_S/NEXP01_S/SQRT0_S/
-        // RSQRT0_S) are FLIX-bundle-only on configs such as ace30_LX7HiFi4_PIF
-        // (they have no standalone 24-bit encoding), and the inline sequence is
-        // not correctly-rounded IEEE, so emitting them inline produces illegal
-        // instructions. This matches the Cadence xt-clang reference codegen.
-        setOperationAction(ISD::FDIV,  VT, Expand);
-        setOperationAction(ISD::FSQRT, VT, Expand);
+        // Standalone 24-bit FP cores (e.g. TGL HiFi3) use hardware Newton-Raphson
+        // lowering; HiFi4/HiFi5 cores where NR seed instructions are FLIX-only expand
+        // FDIV/FSQRT to libcalls (__divsf3 / sqrtf) so valid 24-bit encodings emit.
+        setOperationAction(ISD::FDIV,  VT, Subtarget.hasSingleFloatLS() ? Custom : Expand);
+        setOperationAction(ISD::FSQRT, VT, Subtarget.hasSingleFloatLS() ? Custom : Expand);
       } else {
         setOperationAction(ISD::FABS, VT, Expand);
         setOperationAction(ISD::FADD, VT, Expand);
@@ -350,6 +392,15 @@ bool XtensaTargetLowering::isOffsetFoldingLegal(
 bool XtensaTargetLowering::isFPImmLegal(const APFloat &Imm, EVT VT,
                                         bool ForCodeSize) const {
   return false;
+}
+
+bool XtensaTargetLowering::isFMAFasterThanFMulAndFAdd(const MachineFunction &MF,
+                                                      EVT VT) const {
+  return VT == MVT::f32 && Subtarget.hasSingleFloat();
+}
+
+bool XtensaTargetLowering::enableAggressiveFMAFusion(EVT VT) const {
+  return VT == MVT::f32 && Subtarget.hasSingleFloat();
 }
 
 //===----------------------------------------------------------------------===//
@@ -1278,17 +1329,52 @@ SDValue XtensaTargetLowering::getAddrPCRel(SDValue Op,
 SDValue XtensaTargetLowering::LowerConstantPool(SDValue Op,
                                                 SelectionDAG &DAG) const {
   EVT PtrVT = Op.getValueType();
+  SDLoc DL(Op);
   ConstantPoolSDNode *CP = cast<ConstantPoolSDNode>(Op);
-  SDValue Result;
 
-  if (!CP->isMachineConstantPoolEntry()) {
-    Result = DAG.getTargetConstantPool(CP->getConstVal(), PtrVT, CP->getAlign(),
-                                       CP->getOffset());
-  } else {
+  if (CP->isMachineConstantPoolEntry())
     report_fatal_error("This constantpool type is not supported yet");
+
+  const Constant *C = CP->getConstVal();
+  bool CanDirectL32R = CP->getOffset() == 0 &&
+                       ((isa<ConstantFP>(C) && C->getType()->isFloatTy()) ||
+                        (isa<ConstantInt>(C) &&
+                         C->getType()->getIntegerBitWidth() <= 32) ||
+                        isa<PointerType>(C->getType()));
+
+  if (CanDirectL32R) {
+    for (const SDUse &U : Op->uses()) {
+      const LoadSDNode *LD = dyn_cast<LoadSDNode>(U.getUser());
+      if (!LD || LD->isIndexed() || LD->getBasePtr() != Op ||
+          !ISD::isNormalLoad(LD) ||
+          (LD->getMemoryVT() != MVT::i32 && LD->getMemoryVT() != MVT::f32)) {
+        CanDirectL32R = false;
+        break;
+      }
+    }
   }
 
-  return getAddrPCRel(Result, DAG);
+  if (CanDirectL32R) {
+    SDValue Result = DAG.getTargetConstantPool(C, PtrVT, CP->getAlign(), 0);
+    return getAddrPCRel(Result, DAG);
+  }
+
+  // When the constant pool entry is taken by address (for example an array,
+  // struct, double, or indexed/partial access), emit the constant into read-only
+  // data and load its 32-bit address from the literal pool via L32R.
+  MachineFunction &MF = DAG.getMachineFunction();
+  XtensaMachineFunctionInfo *XtensaFI = MF.getInfo<XtensaMachineFunctionInfo>();
+  unsigned LabelId = XtensaFI->createCPLabelId();
+  XtensaConstantPoolValue *CPV =
+      XtensaConstantPoolConstant::Create(C, LabelId, XtensaCP::CPConstPool);
+  SDValue CPAddr = DAG.getTargetConstantPool(CPV, PtrVT, Align(4));
+  SDValue Ptr = DAG.getLoad(
+      PtrVT, DL, DAG.getEntryNode(), getAddrPCRel(CPAddr, DAG),
+      MachinePointerInfo::getConstantPool(MF));
+  if (CP->getOffset() != 0)
+    Ptr = DAG.getNode(ISD::ADD, DL, PtrVT, Ptr,
+                      DAG.getConstant(CP->getOffset(), DL, PtrVT));
+  return Ptr;
 }
 
 SDValue XtensaTargetLowering::LowerSTACKSAVE(SDValue Op,
@@ -1955,7 +2041,18 @@ SDValue XtensaTargetLowering::LowerOperation(SDValue Op,
       return DAG.getNode(ISD::BITCAST, DL, MVT::v4i16, V2);
     }
 
-    return DAG.getUNDEF(VT);
+    if (VT == MVT::v2f32) {
+      SDValue Op0 = Op.getOperand(0);
+      SDValue Op1 = Op.getOperand(1);
+      SDValue I0 = Op0.isUndef() ? DAG.getConstant(0, DL, MVT::i32)
+                                 : DAG.getNode(ISD::BITCAST, DL, MVT::i32, Op0);
+      SDValue I1 = Op1.isUndef() ? DAG.getConstant(0, DL, MVT::i32)
+                                 : DAG.getNode(ISD::BITCAST, DL, MVT::i32, Op1);
+      SDValue V2 = DAG.getNode(ISD::BUILD_VECTOR, DL, MVT::v2i32, I0, I1);
+      return DAG.getNode(ISD::BITCAST, DL, MVT::v2f32, V2);
+    }
+
+    return SDValue();
   }
   case ISD::EXTRACT_VECTOR_ELT: {
     // Lower v2i32 extract to ae_movad32_l (index 0) or ae_movad32_h (index 1)
@@ -1972,9 +2069,16 @@ SDValue XtensaTargetLowering::LowerOperation(SDValue Op,
         return DAG.getNode(ISD::INTRINSIC_WO_CHAIN, DL, MVT::i32,
                            DAG.getTargetConstant(IID, DL, MVT::i32), Vec);
       }
+    } else if (VecVT == MVT::v2f32) {
+      if (isa<ConstantSDNode>(Idx)) {
+        SDValue V2 = DAG.getNode(ISD::BITCAST, DL, MVT::v2i32, Vec);
+        SDValue Ext =
+            DAG.getNode(ISD::EXTRACT_VECTOR_ELT, DL, MVT::i32, V2, Idx);
+        return DAG.getNode(ISD::BITCAST, DL, MVT::f32, Ext);
+      }
     }
-    // Non-constant index or unsupported vector type: return undef
-    return DAG.getUNDEF(Op.getValueType());
+    // Let VectorLegalizer fall back to stack-based Expand for dynamic index.
+    return SDValue();
   }
   default:
     report_fatal_error("Unexpected node to lower");

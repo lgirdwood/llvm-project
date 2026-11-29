@@ -311,6 +311,28 @@ void XtensaAsmPrinter::emitMachineConstantPoolValue(
     const BlockAddress *BA =
         cast<XtensaConstantPoolConstant>(XtensaCPV)->getBlockAddress();
     MCSym = GetBlockAddressSymbol(BA);
+  } else if (XtensaCPV->isConstPool()) {
+    const Constant *C =
+        cast<XtensaConstantPoolConstant>(XtensaCPV)->getConstVal();
+    const DataLayout &DL = getDataLayout();
+    Align CAlign = DL.getPrefTypeAlign(C->getType());
+    if (CAlign < Align(4))
+      CAlign = Align(4);
+    MCSymbol *DataSym = OutContext.getOrCreateSymbol(
+        Twine(DL.getInternalSymbolPrefix()) + "CPI" +
+        Twine(getFunctionNumber()) + "_" + Twine(XtensaCPV->getLabelId()) +
+        "_data");
+    SectionKind Kind = C->needsRelocation() ? SectionKind::getReadOnlyWithRel()
+                                            : SectionKind::getReadOnly();
+    MCSection *ROSection = getObjFileLowering().getSectionForConstant(
+        DL, Kind, C, CAlign, &MF->getFunction());
+    OutStreamer->pushSection();
+    OutStreamer->switchSection(ROSection);
+    OutStreamer->emitValueToAlignment(CAlign);
+    OutStreamer->emitLabel(DataSym);
+    emitGlobalConstant(DL, C);
+    OutStreamer->popSection();
+    MCSym = DataSym;
   } else if (XtensaCPV->isMachineBasicBlock()) {
     const MachineBasicBlock *MBB =
         cast<XtensaConstantPoolMBB>(XtensaCPV)->getMBB();

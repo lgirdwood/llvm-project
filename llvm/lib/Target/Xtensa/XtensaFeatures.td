@@ -205,3 +205,10 @@ def FeatureFLIX : SubtargetFeature<"flix", "HasFLIX", "true",
                                    "Enable Xtensa FLIX VLIW instruction bundling", [FeatureHIFI3]>;
 def HasFLIX : Predicate<"Subtarget->hasFLIX()">,
               AssemblerPredicate<(all_of FeatureFLIX)>;
+
+def HasSingleFloatLS
+    : Predicate<"Subtarget->hasSingleFloatLS()">,
+      AssemblerPredicate<(all_of FeatureSingleFloat, (not FeatureHIFI4),
+                          (not FeatureHIFI5))>;
+def HasSingleFloatNoLS
+    : Predicate<"Subtarget->hasSingleFloat() && !Subtarget->hasSingleFloatLS()">;

@@ -76,7 +76,7 @@ typedef int64_t ae_int64  __attribute__((aligned(8)));
  * instructions (ae_zalign64, ae_sa32x2.ip, ae_sa16x4.ip, ae_sa64pos.fp)
  * to u1, so concurrent load/store alignment tokens do not interfere.
  * HiFi5 extends this with a 128-bit alignment register via ae_valignx2. */
-typedef int64_t ae_valign __attribute__((aligned(8)));
+typedef int64_t ae_valign __attribute__((__vector_size__(8), __aligned__(8)));
 typedef int64_t ae_q56s   __attribute__((aligned(8)));
 
 /* Legacy/alternate names used by SOF */
@@ -136,22 +136,21 @@ typedef unsigned char xtbool4;
 #define AE_LA64_PP(ptr) \
     ((ae_valign)__builtin_xtensa_ae_la64_pp((void **)&(ptr)))
 #define AE_LA128_PP(ptr) \
-    ((ae_valignx2){__builtin_xtensa_ae_la128_pp((void **)&(ptr)), 0})
-/* Unaligned load macros — pass alignment token in, get updated token out.
- * The ae_valign (VALIGN register) is carried through explicitly so RA assigns
- * independent physical u-registers to inu vs outu. */
+    ((ae_valignx2){__builtin_xtensa_ae_la128_pp((void **)&(ptr)), __builtin_xtensa_ae_zalign64()})
+/* Unaligned load macros — pass &align so both align token and ptr update.
+ * The ae_valign (VALIGN register, v1i64) stays in u0-u3 across blocks. */
 #define AE_LA32X2_IP(val, align, ptr) \
-    ((val) = __builtin_xtensa_ae_la32x2_ip((align), (void **)&(ptr)))
+    ((val) = __builtin_xtensa_ae_la32x2_ip(&(align), (void **)&(ptr)))
 #define AE_LA32X2_IC(val, align, ptr) \
-    ((val) = __builtin_xtensa_ae_la32x2_ip((align), (void **)&(ptr)))
+    ((val) = __builtin_xtensa_ae_la32x2_ip(&(align), (void **)&(ptr)))
 #define AE_LA16X4_IP(val, align, ptr) \
-    ((val) = __builtin_xtensa_ae_la16x4_ip((align), (void **)&(ptr)))
+    ((val) = __builtin_xtensa_ae_la16x4_ip(&(align), (void **)&(ptr)))
 #define AE_LA16X4_IC(val, align, ptr) \
-    ((val) = __builtin_xtensa_ae_la16x4_ip((align), (void **)&(ptr)))
+    ((val) = __builtin_xtensa_ae_la16x4_ip(&(align), (void **)&(ptr)))
 #define AE_LA24X2_IP(val, align, ptr) \
-    ((val) = __builtin_xtensa_ae_la24x2_ip((align), (void **)&(ptr)))
+    ((val) = __builtin_xtensa_ae_la24x2_ip(&(align), (void **)&(ptr)))
 #define AE_LA24_IP(val, align, ptr) \
-    ((val) = __builtin_xtensa_ae_la24_ip((align), (void **)&(ptr)))
+    ((val) = __builtin_xtensa_ae_la24_ip(&(align), (void **)&(ptr)))
 #define AE_SA24_IP(val, align, ptr) \
     (align) = __builtin_xtensa_ae_sa24x2_ip((val), (align), (void **)&(ptr))
 
@@ -607,7 +606,7 @@ typedef unsigned char xtbool4;
 /* AE_ZALIGN64/128 canonical definitions are in the HiFi5 section below.
  * Do not define a constant-zero fallback here — ae_valign is a struct
  * and cannot be cast from an integer literal. */
-#define AE_ZALIGN128() ((ae_valignx2){0, 0})
+#define AE_ZALIGN128() ((ae_valignx2){__builtin_xtensa_ae_zalign64(), __builtin_xtensa_ae_zalign64()})
 
 // Miscellaneous Arithmetic
 #define AE_F32_ADDS_F32(a, b) (__builtin_xtensa_ae_add32s((a), (b)))

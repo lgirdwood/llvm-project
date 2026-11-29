@@ -17,18 +17,22 @@ let Predicates = [HasHIFI3] in {
   // Load Instructions
   let mayLoad = 1 in {
     let Predicates = [HasHIFI4], DecoderNamespace = "XtensaHIFI4" in {
-      def AE_L32_I_HIFI4 : RRR_Inst<0x04, 0x0D, 0x0B, (outs AEDR:$r), (ins AR:$s, imm8:$t),
-                                    "ae_l32.i\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l32_i AR:$s, imm8:$t))]>;
+      def AE_L32_I_HIFI4 : RRR_Inst<0x04, 0x0D, 0x0B, (outs AEDR:$r), (ins AR:$s, imm8n_7_x4:$t),
+                                    "ae_l32.i\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l32_i AR:$s, imm8n_7_x4:$t))]>;
       def AE_L16_I_HIFI4 : RRR_Inst<0x04, 0x00, 0x0B, (outs AEDR:$r), (ins AR:$s, imm8:$t),
                                     "ae_l16.i\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l16_i AR:$s, imm8:$t))]>;
 
       def AE_L32_X_HIFI4 : RRR_Inst<0x04, 0x0F, 0x0B, (outs AEDR:$r), (ins AR:$s, AR:$t),
                                     "ae_l32.x\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l32_x AR:$s, AR:$t))]>;
     }
+    let isCodeGenOnly = 1, Predicates = [HasHIFI4, HasNoHIFI5, HasSingleFloatNoLS] in {
+      def AE_L32_I_HIFI4_FPR : RRR_Inst<0x04, 0x0D, 0x0B, (outs FPR:$r), (ins AR:$s, imm8n_7_x4:$t),
+                                        "ae_l32.i\t$r, $s, $t", []>;
+    }
     // HiFi3 variants for ae_l32.i and ae_l16.i (same opcode as HiFi4)
     let Predicates = [HasHIFI3, HasNoHIFI4], DecoderNamespace = "XtensaHIFI3" in {
-      def AE_L32_I_HIFI3 : RRR_Inst<0x04, 0x0D, 0x0B, (outs AEDR:$r), (ins AR:$s, imm8:$t),
-                                    "ae_l32.i\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l32_i AR:$s, imm8:$t))]>;
+      def AE_L32_I_HIFI3 : RRR_Inst<0x04, 0x0D, 0x0B, (outs AEDR:$r), (ins AR:$s, imm8n_7_x4:$t),
+                                    "ae_l32.i\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l32_i AR:$s, imm8n_7_x4:$t))]>;
       def AE_L16_I_HIFI3 : RRR_Inst<0x04, 0x00, 0x0B, (outs AEDR:$r), (ins AR:$s, imm8:$t),
                                     "ae_l16.i\t$r, $s, $t", [(set AEDR:$r, (int_xtensa_ae_l16_i AR:$s, imm8:$t))]>;
     }
@@ -47,17 +51,21 @@ let Predicates = [HasHIFI3] in {
   // Store Instructions
   let mayStore = 1 in {
     let Predicates = [HasHIFI4], DecoderNamespace = "XtensaHIFI4" in {
-      def AE_S32_L_I_HIFI4 : RRR_Inst<0x04, 0x00, 0x0E, (outs), (ins AEDR:$r, AR:$s, imm8:$t),
-                                      "ae_s32.l.i\t$r, $s, $t", [(int_xtensa_ae_s32_l_i AEDR:$r, AR:$s, imm8:$t)]>;
+      def AE_S32_L_I_HIFI4 : RRR_Inst<0x04, 0x00, 0x0E, (outs), (ins AEDR:$r, AR:$s, imm8n_7_x4:$t),
+                                      "ae_s32.l.i\t$r, $s, $t", [(int_xtensa_ae_s32_l_i AEDR:$r, AR:$s, imm8n_7_x4:$t)]>;
       def AE_S16_I_HIFI4 : RRR_Inst<0x04, 0x02, 0x0D, (outs), (ins AEDR:$r, AR:$s, imm8:$t),
                                     "ae_s16.0.i\t$r, $s, $t", [(int_xtensa_ae_s16_i AEDR:$r, AR:$s, imm8:$t)]>;
 
       def AE_S32_X_HIFI4 : RRR_Inst<0x04, 0x02, 0x0E, (outs), (ins AEDR:$r, AR:$s, AR:$t),
                                     "ae_s32.l.x\t$r, $s, $t", [(int_xtensa_ae_s32_l_x AEDR:$r, AR:$s, AR:$t)]>;
     }
+    let isCodeGenOnly = 1, Predicates = [HasHIFI4, HasNoHIFI5, HasSingleFloatNoLS] in {
+      def AE_S32_L_I_HIFI4_FPR : RRR_Inst<0x04, 0x00, 0x0E, (outs), (ins FPR:$r, AR:$s, imm8n_7_x4:$t),
+                                          "ae_s32.l.i\t$r, $s, $t", []>;
+    }
     // HiFi3 variant: ae_s32.l.i same opcode on HiFi3.
-    def AE_S32_L_I_HIFI3 : RRR_Inst<0x04, 0x00, 0x0E, (outs), (ins AEDR:$r, AR:$s, imm8:$t),
-                                    "ae_s32.l.i\t$r, $s, $t", [(int_xtensa_ae_s32_l_i AEDR:$r, AR:$s, imm8:$t)]> {
+    def AE_S32_L_I_HIFI3 : RRR_Inst<0x04, 0x00, 0x0E, (outs), (ins AEDR:$r, AR:$s, imm8n_7_x4:$t),
+                                    "ae_s32.l.i\t$r, $s, $t", [(int_xtensa_ae_s32_l_i AEDR:$r, AR:$s, imm8n_7_x4:$t)]> {
       let DecoderNamespace = "XtensaHIFI3"; let Predicates = [HasHIFI3, HasNoHIFI4];
     }
 
@@ -1158,9 +1166,11 @@ let mayStore = 1 in {
 
 def : Pat<(v4i16 (load addr_ish8:$addr)), (AE_L64_I_HIFI3 addr_ish8:$addr)>;
 def : Pat<(v8i8  (load addr_ish8:$addr)), (AE_L64_I_HIFI3 addr_ish8:$addr)>;
+def : Pat<(v2f32 (load addr_ish8:$addr)), (AE_L64_I_HIFI3 addr_ish8:$addr)>;
 
 def : Pat<(store (v4i16 AEDR:$t), addr_ish8:$addr), (AE_S64_I_HIFI3 AEDR:$t, addr_ish8:$addr)>;
 def : Pat<(store (v8i8  AEDR:$t), addr_ish8:$addr), (AE_S64_I_HIFI3 AEDR:$t, addr_ish8:$addr)>;
+def : Pat<(store (v2f32 AEDR:$t), addr_ish8:$addr), (AE_S64_I_HIFI3 AEDR:$t, addr_ish8:$addr)>;
 
 
 
@@ -2548,11 +2558,43 @@ class AE_LALIGN64_I_Inst<bits<4> op0, bits<4> op1, bits<4> op2, bits<2> r_high,
   let Inst{3-0}   = op0;
 }
 
-def AE_LALIGN64_I : AE_LALIGN64_I_Inst<14, 6, 0, 0, (outs), (ins valign_op:$align, AR:$s, uimm4_x8:$imm),
+let DecoderNamespace = "XtensaHIFIX", Predicates = [HasHIFI4] in {
+let mayLoad = 1 in
+def AE_LALIGN64_I : AE_LALIGN64_I_Inst<14, 6, 0, 0, (outs valign_op:$align), (ins AR:$s, simm4_x8:$imm),
                                        "ae_lalign64.i\t$align, $s, $imm", []>;
 
-def AE_SALIGN64_I : AE_LALIGN64_I_Inst<14, 6, 0, 1, (outs), (ins valign_op:$align, AR:$s, uimm4_x8:$imm),
+let mayStore = 1 in
+def AE_SALIGN64_I : AE_LALIGN64_I_Inst<14, 6, 0, 1, (outs), (ins valign_op:$align, AR:$s, simm4_x8:$imm),
                                        "ae_salign64.i\t$align, $s, $imm", []>;
+}
+
+// HiFi3 64-bit VLIW bundle { ae_lalign64.i/ae_salign64.i u0, s, imm; nop }
+class AE_LALIGN64_I_HIFI3_Inst<bits<1> r_bit, dag outs, dag ins,
+                               string asmstr, list<dag> pattern>
+  : XtensaInst64<outs, ins, asmstr, pattern> {
+  bits<2> align;
+  bits<4> s;
+  bits<4> imm;
+
+  let Inst{63-32} = 0x0d801941;
+  let Inst{31}    = 0;
+  let Inst{30-28} = imm{3-1};
+  let Inst{27-12} = 0x0b07;
+  let Inst{11-8}  = s;
+  let Inst{7}     = imm{0};
+  let Inst{6-5}   = align;
+  let Inst{4}     = r_bit;
+  let Inst{3-0}   = 0xe;
+}
+
+let Predicates = [HasHIFI3, HasNoHIFI4] in {
+let mayLoad = 1 in
+def AE_LALIGN64_I_HIFI3 : AE_LALIGN64_I_HIFI3_Inst<0, (outs valign_op:$align), (ins AR:$s, simm4_x8:$imm),
+                                                   "ae_lalign64.i\t$align, $s, $imm", []>;
+let mayStore = 1 in
+def AE_SALIGN64_I_HIFI3 : AE_LALIGN64_I_HIFI3_Inst<1, (outs), (ins valign_op:$align, AR:$s, simm4_x8:$imm),
+                                                   "ae_salign64.i\t$align, $s, $imm", []>;
+}
 
 // --- ae_sb: store boolean state ---
 def AE_SB : RRR_Inst<0x04, 0x07, 0x07, (outs), (ins AR:$s, AR:$t),
@@ -2565,6 +2607,15 @@ def AE_SBI : RRR_Inst<0x04, 0x03, 0x06, (outs), (ins AR:$s, AR:$t, uimm4:$r),
                       "ae_sbi\t$s, $t, $r", []>;
 
 } // End let DecoderNamespace = "XtensaHIFI3"
+
+let Predicates = [HasHIFI4] in {
+def : Pat<(v1i64 (load (addr_uimm4_x8 AR:$s, simm4_x8:$imm))), (AE_LALIGN64_I AR:$s, simm4_x8:$imm)>;
+def : Pat<(store (v1i64 valign_op:$align), (addr_uimm4_x8 AR:$s, simm4_x8:$imm)), (AE_SALIGN64_I valign_op:$align, AR:$s, simm4_x8:$imm)>;
+}
+let Predicates = [HasHIFI3, HasNoHIFI4] in {
+def : Pat<(v1i64 (load (addr_uimm4_x8 AR:$s, simm4_x8:$imm))), (AE_LALIGN64_I_HIFI3 AR:$s, simm4_x8:$imm)>;
+def : Pat<(store (v1i64 valign_op:$align), (addr_uimm4_x8 AR:$s, simm4_x8:$imm)), (AE_SALIGN64_I_HIFI3 valign_op:$align, AR:$s, simm4_x8:$imm)>;
+}
 
 } // End let Predicates = [HasHIFI3]
 

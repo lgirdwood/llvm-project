@@ -1177,7 +1177,7 @@ let Predicates = [HasSingleFloat, HasMINMAX], DecoderNamespace = "XtensaDummy" i
 // Note: usesCustomInserter was removed — the only inserter action was adding
 // MEMW for volatile accesses, which is handled by the mayLoad/mayStore flags
 // and the generic volatile-memop path.
-let mayLoad = 1, Predicates = [HasSingleFloat] in {
+let mayLoad = 1, Predicates = [HasSingleFloatLS] in {
   def LSI : RRI8_Inst<0x03, (outs FPR:$t), (ins mem32:$addr),
                      "lsi\t$t, $addr", []> {
     bits<12> addr;
@@ -1203,14 +1203,15 @@ let mayLoad = 1, Predicates = [HasSingleFloat] in {
                      "lsxp\t$r, $s, $t", []>;
 }
 
-def : Pat<(f32 (load addr_ish4:$addr)), (f32 (LSI mem32:$addr))>;
+def : Pat<(f32 (load addr_ish4:$addr)), (f32 (LSI mem32:$addr))>,
+         Requires<[HasSingleFloatLS]>;
 // Register-indexed FP load: lsx fr, base, idx  (base + idx is the byte address)
 def : Pat<(f32 (load (add AR:$s, AR:$t))), (f32 (LSX AR:$s, AR:$t))>,
-         Requires<[HasSingleFloat]>;
+         Requires<[HasSingleFloatLS]>;
 
 // FP store instructions
 // Note: usesCustomInserter was removed — see comment above LSI.
-let mayStore = 1, Predicates = [HasSingleFloat] in {
+let mayStore = 1, Predicates = [HasSingleFloatLS] in {
   def SSI : RRI8_Inst<0x03, (outs), (ins FPR:$t, mem32:$addr),
                      "ssi\t$t, $addr", []> {
     bits<12> addr;
@@ -1236,10 +1237,11 @@ let mayStore = 1, Predicates = [HasSingleFloat] in {
                     "ssxp\t$r, $s, $t", []>;
 }
 
-def : Pat<(store FPR:$t, addr_ish4:$addr), (SSI FPR:$t, mem32:$addr)>;
+def : Pat<(store FPR:$t, addr_ish4:$addr), (SSI FPR:$t, mem32:$addr)>,
+         Requires<[HasSingleFloatLS]>;
 // Register-indexed FP store: ssx fr, base, idx
 def : Pat<(store FPR:$t, (add AR:$s, AR:$r)), (SSX FPR:$t, AR:$s, AR:$r)>,
-         Requires<[HasSingleFloat]>;
+         Requires<[HasSingleFloatLS]>;
 
 // FP compare instructions
 let isCompare = 1, Predicates = [HasSingleFloat] in {
@@ -1414,6 +1416,10 @@ def MSUB_S : RRR_Inst<0x00, 0x0A, 0x05, (outs FPR:$r), (ins FPR:$a, FPR:$s, FPR:
   let Constraints = "$r = $a";
 }
 
+// fnmsub: r3 - r1 * r2
+def : Pat<(fma (fneg FPR:$r1), FPR:$r2, FPR:$r3),
+          (MSUB_S $r3, $r1, $r2)>;
+
 def NEXP01_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
                        "nexp01.s\t$r, $s", []>, Requires<[HasSingleFloat]> {
   let t = 0x0B;
@@ -1490,7 +1496,16 @@ let AddedComplexity = 10 in
 def : Pat<(f32 (load (Xtensa_pcrel_wrapper tconstpool:$in))),
           (WFR (L32R tconstpool:$in))>;
 
-def : Pat<(Xtensa_pcrel_wrapper tconstpool:$in), (L32R tconstpool:$in)>;
+// Cores with HiFi4/HiFi5 FP lack legacy LSI/LSX/SSI/SSX opcodes; load/store via L32I+WFR / RFR+S32I.
+def : Pat<(f32 (load addr_ish4:$addr)), (WFR (L32I mem32:$addr))>,
+         Requires<[HasSingleFloatNoLS]>;
+def : Pat<(f32 (load (add AR:$s, AR:$t))), (WFR (L32I (ADD AR:$s, AR:$t), 0))>,
+         Requires<[HasSingleFloatNoLS]>;
+def : Pat<(store FPR:$t, addr_ish4:$addr), (S32I (RFR FPR:$t), mem32:$addr)>,
+         Requires<[HasSingleFloatNoLS]>;
+def : Pat<(store FPR:$t, (add AR:$s, AR:$r)), (S32I (RFR FPR:$t), (ADD AR:$s, AR:$r), 0)>,
+         Requires<[HasSingleFloatNoLS]>;
+
 def : Pat<(Xtensa_pcrel_wrapper tglobaladdr:$in), (L32R tglobaladdr:$in)>;
 def : Pat<(Xtensa_pcrel_wrapper tjumptable:$in), (L32R tjumptable:$in)>;
 def : Pat<(Xtensa_pcrel_wrapper tblockaddress:$in), (L32R tblockaddress:$in)>;

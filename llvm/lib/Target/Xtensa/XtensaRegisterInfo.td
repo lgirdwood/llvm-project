@@ -35,14 +35,14 @@ class ARReg<bits<4> num, string n, list<string> alt = []> : XtensaReg<n> {
 }
 
 // Return Address
-def A0 : ARReg<0, "a0", ["u0"]>, DwarfRegNum<[0]>;
+def A0 : ARReg<0, "a0">, DwarfRegNum<[0]>;
 
 // Stack Pointer (callee-saved)
-def SP : ARReg<1, "a1", ["sp", "u1"]>, DwarfRegNum<[1]>;
+def SP : ARReg<1, "a1", ["sp"]>, DwarfRegNum<[1]>;
 
 // Function Arguments
-def A2 : ARReg<2, "a2", ["u2"]>, DwarfRegNum<[2]>;
-def A3 : ARReg<3, "a3", ["u3"]>, DwarfRegNum<[3]>;
+def A2 : ARReg<2, "a2">, DwarfRegNum<[2]>;
+def A3 : ARReg<3, "a3">, DwarfRegNum<[3]>;
 def A4 : ARReg<4, "a4">, DwarfRegNum<[4]>;
 def A5 : ARReg<5, "a5">, DwarfRegNum<[5]>;
 def A6 : ARReg<6, "a6">, DwarfRegNum<[6]>;
@@ -290,23 +290,21 @@ def GPIO_OUT_S2 : URReg<0, "gpio_out", ["GPIO_OUT"]>;
 
 // Xtensa HiFi Alignment registers (u0-u3).
 // HiFi3 has one alignment register (u0).
-// HiFi4 has four alignment registers (u0-u3).
+// HiFi4/HiFi5 have four alignment registers (u0-u3).
 // HWEncoding[1:0] = the u-register number; this matches the instruction
 // T-nibble[1:0] used by ae_la32x2.ip, ae_sa32x2.ip, ae_la64.pp, etc.
+class UReg<bits<2> num, string n> : XtensaReg<n> {
+  let HWEncoding{1-0} = num;
+}
 
+def U0 : UReg<0, "u0">;
+def U1 : UReg<1, "u1">;
+def U2 : UReg<2, "u2">;
+def U3 : UReg<3, "u3">;
 
-// Alignment token register class.
-// The alignment state token is tracked as an i32 value in the general-purpose
-// AR register file.  The u0 hardware alignment register is written as a
-// side-effect of ae_la64.pp / ae_zalign64; the token itself travels through
-// AR so that normal AR instructions (or, s32i, l32i) work for copies and spills.
-// The instruction formats RRR_TC_U_Inst / RRR_TFC_U_Inst hardcode the
-// alignment register field to u0 (bits [5:4] = 00), so no separate physical
-// register allocation for the u-register is needed.
-//
-// VALIGN is defined as a subclass of AR so that copyPhysReg, storeRegToStackSlot,
-// and loadRegFromStackSlot all fall through to their existing AR cases without
-def VALIGN : RegisterClass<"Xtensa", [i32], 32, (add A0, SP, A2, A3)>;
+def VALIGN : RegisterClass<"Xtensa", [v1i64], 64, (add U0, U1, U2, U3)> {
+  let Size = 64;
+}
 
 // Thread Pointer register
 def THREADPTR : URReg<231, "threadptr", ["THREADPTR"]>;

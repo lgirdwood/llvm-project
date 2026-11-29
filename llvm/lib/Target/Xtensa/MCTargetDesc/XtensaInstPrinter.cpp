@@ -88,22 +88,7 @@ void XtensaInstPrinter::printRegName(raw_ostream &O, MCRegister Reg) {
 
 void XtensaInstPrinter::printVALIGNOperand(const MCInst *MI, int OpNum,
                                            raw_ostream &O) {
-  if (MI->getOperand(OpNum).isReg()) {
-    unsigned Reg = MI->getOperand(OpNum).getReg();
-    // Map A0, SP, A2, A3 to u0-u3 for output
-    if (Reg == Xtensa::A0)
-      O << "u0";
-    else if (Reg == Xtensa::SP)
-      O << "u1";
-    else if (Reg == Xtensa::A2)
-      O << "u2";
-    else if (Reg == Xtensa::A3)
-      O << "u3";
-    else
-      printOperand(MI, OpNum, O);
-  } else {
-    printOperand(MI, OpNum, O);
-  }
+  printOperand(MI, OpNum, O);
 }
 
 void XtensaInstPrinter::printOperand(const MCInst *MI, int OpNum,
@@ -276,6 +261,17 @@ void XtensaInstPrinter::printUimm4_AsmOperand(const MCInst *MI, int OpNum,
   if (MI->getOperand(OpNum).isImm()) {
     int64_t Value = MI->getOperand(OpNum).getImm();
     assert((Value >= 0 && Value <= 15) && "Invalid argument");
+    O << Value;
+  } else
+    printOperand(MI, OpNum, O);
+}
+
+void XtensaInstPrinter::printSimm4_x8_AsmOperand(const MCInst *MI, int OpNum,
+                                                 raw_ostream &O) {
+  if (MI->getOperand(OpNum).isImm()) {
+    int64_t Value = MI->getOperand(OpNum).getImm();
+    assert((Value >= -64 && Value <= 56 && (Value % 8 == 0)) &&
+           "Invalid argument, value must be multiple of 8 in range [-64, 56]");
     O << Value;
   } else
     printOperand(MI, OpNum, O);

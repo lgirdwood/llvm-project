@@ -575,7 +575,7 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
   case Xtensa::BI__builtin_xtensa_ae_s64_i:
     ID = Intrinsic::xtensa_ae_s64_i; break;
   case Xtensa::BI__builtin_xtensa_ae_zalign64:
-    ID = Intrinsic::xtensa_ae_zalign64; break;
+    return Builder.CreateCall(CGM.getIntrinsic(Intrinsic::xtensa_ae_zalign64));
   case Xtensa::BI__builtin_xtensa_ae_movda16:
     ID = Intrinsic::xtensa_ae_movda16; break;
   case Xtensa::BI__builtin_xtensa_ae_s32x2f24_i:
@@ -902,12 +902,11 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
 
     Value *Call = Builder.CreateCall(F, {Ptr});
 
-    // ae_la64_pp returns {ptr_updated[0], i32_align_token[1]}.
-    // Store the updated ptr back, zext token to i64 for C ae_valign.
+    // ae_la64_pp returns {ptr_updated[0], v1i64_align_token[1]}.
     Value *UpdatedPtr = Builder.CreateExtractValue(Call, 0, "ptr.post");
-    Value *AlignI32  = Builder.CreateExtractValue(Call, 1, "align.i32");
+    Value *AlignToken = Builder.CreateExtractValue(Call, 1, "align.tok");
     Builder.CreateStore(UpdatedPtr, PtrAddr);
-    return Builder.CreateZExt(AlignI32, Builder.getInt64Ty(), "align.i64");
+    return AlignToken;
   }
   case Xtensa::BI__builtin_xtensa_ae_la16x4pos_pc:
   case Xtensa::BI__builtin_xtensa_ae_la32x2pos_pc: {
@@ -921,7 +920,7 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
     Builder.CreateCall(F, {Ptr});
     return llvm::UndefValue::get(CGM.VoidTy);
   }
-  // ae_sa64pos_fp(LLi align, void* ptr) -- flush alignment buffer, no return
+  // ae_sa64pos_fp(v1i64 align, void* ptr) -- flush alignment buffer, no return
   case Xtensa::BI__builtin_xtensa_ae_sa64pos_fp:
   case Xtensa::BI__builtin_xtensa_ae_sa128pos_fp: {
     unsigned IntrinsicID;
@@ -929,17 +928,11 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
       IntrinsicID = Intrinsic::xtensa_ae_sa64pos_fp;
     else
       IntrinsicID = Intrinsic::xtensa_ae_sa128pos_fp;
-    // Ops[0] = i64 align token (C long long), Ops[1] = void* ptr
-    // Truncate i64->i32: intrinsic expects i32 token.
-    Value *AlignI32 = Builder.CreateTrunc(Ops[0], Builder.getInt32Ty(), "align.i32");
-    Value *Ptr = Ops[1];
     Function *F = CGM.getIntrinsic(IntrinsicID);
-    Builder.CreateCall(F, {AlignI32, Ptr});
+    Builder.CreateCall(F, {Ops[0], Ops[1]});
     return llvm::UndefValue::get(CGM.VoidTy);
   }
-  // Unaligned loads: ae_la32x2_ip(LLi align, void** ptr) -> LLi data
-  // Intrinsic takes i32 align token (Xtensa-legal); C passes i64 (long long).
-  // Bridge: trunc i64->i32 going in, data result is already i64-compatible.
+  // Unaligned loads: ae_la32x2_ip(v1i64 *align, void** ptr) -> LLi data
   case Xtensa::BI__builtin_xtensa_ae_la32x2_ip:
   case Xtensa::BI__builtin_xtensa_ae_la16x4_ip:
   case Xtensa::BI__builtin_xtensa_ae_la24x2_ip:
@@ -954,29 +947,29 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
     else
       IntrinsicID = Intrinsic::xtensa_ae_la24_ip;
 
-    // Ops[0] = i64 alignment token (C long long ae_valign) -> trunc to i32
-    Value *AlignI32 = Builder.CreateTrunc(Ops[0], Builder.getInt32Ty(), "align.i32");
+    llvm::Type *V1I64Ty = llvm::FixedVectorType::get(Builder.getInt64Ty(), 1);
+    Address AlignAddr = EmitPtrUpdateAddress(E->getArg(0)).withElementType(V1I64Ty);
+    Value *AlignIn = Builder.CreateLoad(AlignAddr);
     Address PtrAddr = EmitPtrUpdateAddress(E->getArg(1));
     Value *Ptr = Builder.CreateLoad(PtrAddr);
 
     Function *F = CGM.getIntrinsic(IntrinsicID);
-    // Intrinsic: (i32 align_in, ptr) -> {data[0], i32_align_out[1], ptr_updated[2]}
-    Value *Call = Builder.CreateCall(F, {AlignI32, Ptr});
+    // Intrinsic: (v1i64 align_in, ptr) -> {data[0], v1i64_align_out[1], ptr_updated[2]}
+    Value *Call = Builder.CreateCall(F, {AlignIn, Ptr});
 
     Value *LoadedVal  = Builder.CreateExtractValue(Call, 0, "val");
-    // align_out is at index 1 (tied u-reg constraint -- RA keeps same register)
+    Value *AlignOut   = Builder.CreateExtractValue(Call, 1, "align.post");
     Value *UpdatedPtr = Builder.CreateExtractValue(Call, 2, "ptr.post");
 
     // Bitcast vector result back to i64 for C type compatibility
     if (LoadedVal->getType()->isVectorTy())
       LoadedVal = Builder.CreateBitCast(LoadedVal, Builder.getInt64Ty());
 
+    Builder.CreateStore(AlignOut, AlignAddr);
     Builder.CreateStore(UpdatedPtr, PtrAddr);
     return LoadedVal;
   }
-  // Unaligned stores: ae_sa32x2_ip(LLi data, LLi align_in, void** ptr) -> LLi align_out
-  // Intrinsic takes/returns i32 align token; C uses i64 (long long ae_valign).
-  // Bridge: trunc i64->i32 going in, zext i32->i64 coming out.
+  // Unaligned stores: ae_sa32x2_ip(LLi data, v1i64 align_in, void** ptr) -> v1i64 align_out
   case Xtensa::BI__builtin_xtensa_ae_sa16x4_ip:
   case Xtensa::BI__builtin_xtensa_ae_sa16x4_ic:
   case Xtensa::BI__builtin_xtensa_ae_sa32x2_ip:
@@ -994,8 +987,7 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
     else
       IntrinsicID = Intrinsic::xtensa_ae_sa32x2_ic;
 
-    // Ops[0]=LLi data, Ops[1]=LLi align_in (ae_valign), Ops[2]=void** ptr
-    Value *AlignI32 = Builder.CreateTrunc(Ops[1], Builder.getInt32Ty(), "align.i32");
+    Value *AlignIn = Ops[1];
     Address PtrAddr = EmitPtrUpdateAddress(E->getArg(2));
     Value *Ptr = Builder.CreateLoad(PtrAddr);
 
@@ -1006,14 +998,13 @@ Value *CodeGenFunction::EmitXtensaBuiltinExpr(unsigned BuiltinID,
     if (DataArg->getType() != ExpectedTy && DataArg->getType()->isIntegerTy(64))
       DataArg = Builder.CreateBitCast(DataArg, ExpectedTy);
 
-    // Intrinsic: (v2i32 data, i32 align_in, ptr) -> {i32 align_out[0], ptr_updated[1]}
-    Value *Call = Builder.CreateCall(F, {DataArg, AlignI32, Ptr});
+    // Intrinsic: (vec data, v1i64 align_in, ptr) -> {v1i64 align_out[0], ptr_updated[1]}
+    Value *Call = Builder.CreateCall(F, {DataArg, AlignIn, Ptr});
 
-    Value *AlignOutI32 = Builder.CreateExtractValue(Call, 0, "align.out.i32");
-    Value *UpdatedPtr  = Builder.CreateExtractValue(Call, 1, "ptr.post");
+    Value *AlignOut   = Builder.CreateExtractValue(Call, 0, "align.out");
+    Value *UpdatedPtr = Builder.CreateExtractValue(Call, 1, "ptr.post");
     Builder.CreateStore(UpdatedPtr, PtrAddr);
-    // Zext i32->i64: return ae_valign token to C as long long
-    return Builder.CreateZExt(AlignOutI32, Builder.getInt64Ty(), "align.out.i64");
+    return AlignOut;
   }
 
   // Circular Base Stores

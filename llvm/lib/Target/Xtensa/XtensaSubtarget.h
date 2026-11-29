@@ -80,6 +80,9 @@ public:
   bool hasS32C1I() const { return HasS32C1I; }
   bool hasForcedAtomics() const { return HasForcedAtomics; }
   bool hasSingleFloat() const { return HasSingleFloat; }
+  bool hasSingleFloatLS() const {
+    return HasSingleFloat && !HasHIFI4 && !HasHIFI5;
+  }
   bool hasRegionProtection() const { return HasRegionProtection; }
   bool hasRelocatableVector() const { return HasRelocatableVector; }
   bool hasMiscSR() const { return HasMiscSR; }

@@ -493,6 +493,8 @@ bool XtensaMCCodeEmitter::isStandaloneHiFiInstr(const MCInst &MI, StringRef Name
       .StartsWith("AE_L16X4_XP_HIFI3", true)
       .StartsWith("AE_L32_XC_HIFI4", true)
       .StartsWith("AE_L32_XC_HIFI3", true)
+      .StartsWith("AE_L32X2F24_IP", true)
+      .StartsWith("AE_L32X2F24_XC", true)
       .StartsWith("AE_S16X4_IP_HIFI4", true)
       .StartsWith("AE_S16X4_IP_HIFI3", true)
       .StartsWith("AE_S16_0_IP_HIFI4", true)

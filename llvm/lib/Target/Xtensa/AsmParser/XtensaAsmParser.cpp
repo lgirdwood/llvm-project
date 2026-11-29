@@ -286,6 +286,10 @@ public:
 
   bool isUimm2() const { return isImm(0, 3); }
   bool isUimm4() const { return isImm(0, 15); }
+  bool isSimm4_x8() const {
+    return isImm(-64, 56) &&
+           ((cast<MCConstantExpr>(getImm())->getValue() % 8) == 0);
+  }
   bool isUimm4_x8() const {
     return isImm(-64, 120) &&
            ((cast<MCConstantExpr>(getImm())->getValue() % 8) == 0);
@@ -1197,6 +1201,9 @@ bool XtensaAsmParser::matchAndEmitInstruction(SMLoc IDLoc, unsigned &Opcode,
   case Match_InvalidUimm4_x8:
     return Error(RefineErrorLoc(IDLoc, Operands, ErrorInfo),
                  "expected immediate in range [-64, 120] and multiple of 8");
+  case Match_InvalidSimm4_x8:
+    return Error(RefineErrorLoc(IDLoc, Operands, ErrorInfo),
+                 "expected immediate in range [-64, 56] and multiple of 8");
   }
 
   report_fatal_error("Unknown match type detected! Result=" + Twine(Result));

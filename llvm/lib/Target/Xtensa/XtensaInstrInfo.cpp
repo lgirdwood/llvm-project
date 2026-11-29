@@ -135,10 +135,9 @@ void XtensaInstrInfo::copyPhysReg(MachineBasicBlock &MBB,
   }
 
   if (Xtensa::VALIGNRegClass.contains(DestReg, SrcReg)) {
-    // URAlign registers (u0-u3) cannot be physically copied in hardware.
-    // If the register allocator inserts a copy, it's typically an identity copy (u0->u0)
-    // or a PHI node resolution. Since we can't physically copy them, we emit nothing.
-    return;
+    if (DestReg == SrcReg)
+      return;
+    report_fatal_error("Impossible valign-to-valign register copy");
   }
 
   if (STI.hasSingleFloat() && Xtensa::FPRRegClass.contains(SrcReg) &&
@@ -186,14 +185,25 @@ void XtensaInstrInfo::getLoadStoreOpcodes(const TargetRegisterClass *RC,
                                           unsigned &LoadOpcode,
                                           unsigned &StoreOpcode,
                                           int64_t offset) const {
-  if (RC == &Xtensa::ARRegClass || RC == &Xtensa::VALIGNRegClass) {
-    // VALIGN uses AR register allocation (A0-A15), so spill/reload is
-    // identical to AR.
+  if (RC == &Xtensa::ARRegClass) {
     LoadOpcode = Xtensa::L32I;
     StoreOpcode = Xtensa::S32I;
+  } else if (RC == &Xtensa::VALIGNRegClass) {
+    if (STI.hasHIFI4()) {
+      LoadOpcode = Xtensa::AE_LALIGN64_I;
+      StoreOpcode = Xtensa::AE_SALIGN64_I;
+    } else {
+      LoadOpcode = Xtensa::AE_LALIGN64_I_HIFI3;
+      StoreOpcode = Xtensa::AE_SALIGN64_I_HIFI3;
+    }
   } else if (RC == &Xtensa::FPRRegClass) {
-    LoadOpcode = Xtensa::LSI;
-    StoreOpcode = Xtensa::SSI;
+    if (STI.hasSingleFloatLS()) {
+      LoadOpcode = Xtensa::LSI;
+      StoreOpcode = Xtensa::SSI;
+    } else {
+      LoadOpcode = Xtensa::AE_L32_I_HIFI4_FPR;
+      StoreOpcode = Xtensa::AE_S32_L_I_HIFI4_FPR;
+    }
   } else if (RC == &Xtensa::AEDRRegClass) {
     LoadOpcode = Xtensa::AE_L64_I_HIFI3;
     StoreOpcode = Xtensa::AE_S64_I_HIFI3;

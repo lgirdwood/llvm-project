@@ -271,7 +271,7 @@ static DecodeStatus DecodeBRRegisterClass(MCInst &Inst, uint64_t RegNo,
 }
 
 static const MCPhysReg VALIGNDecoderTable[] = {
-    Xtensa::A0, Xtensa::SP, Xtensa::A2, Xtensa::A3};
+    Xtensa::U0, Xtensa::U1, Xtensa::U2, Xtensa::U3};
 
 static DecodeStatus DecodeVALIGNRegisterClass(MCInst &Inst, uint64_t RegNo,
                                            uint64_t Address,
@@ -392,6 +392,13 @@ static DecodeStatus decodeUimm4Operand(MCInst &Inst, uint64_t Imm,
                                        int64_t Address, const void *Decoder) {
   assert(isUInt<4>(Imm) && "Invalid immediate");
   Inst.addOperand(MCOperand::createImm(Imm));
+  return MCDisassembler::Success;
+}
+
+static DecodeStatus decodeSimm4_x8Operand(MCInst &Inst, uint64_t Imm,
+                                          int64_t Address, const void *Decoder) {
+  assert(isUInt<4>(Imm) && "Invalid immediate");
+  Inst.addOperand(MCOperand::createImm(SignExtend32<4>(Imm) * 8));
   return MCDisassembler::Success;
 }
 

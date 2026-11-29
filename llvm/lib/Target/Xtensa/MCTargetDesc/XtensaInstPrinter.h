@@ -65,6 +65,7 @@ private:
   void printUimm2_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);
   void printUimm4_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);
   void printUimm4_x8_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);
+  void printSimm4_x8_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);
   void printUimm4_x16_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);
   void printUimm8_x4_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);
   void printUimm8_AsmOperand(const MCInst *MI, int OpNum, raw_ostream &O);

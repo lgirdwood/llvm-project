@@ -63,6 +63,14 @@ BitVector XtensaRegisterInfo::getReservedRegs(const MachineFunction &MF) const {
   // Reserve stack pointer.
   Reserved.set(Xtensa::SP);
 
+  if (!STI.hasHIFI3())
+    Reserved.set(Xtensa::U0);
+  if (!STI.hasHIFI4() && !STI.hasHIFI5()) {
+    Reserved.set(Xtensa::U1);
+    Reserved.set(Xtensa::U2);
+    Reserved.set(Xtensa::U3);
+  }
+
   return Reserved;
 }
 

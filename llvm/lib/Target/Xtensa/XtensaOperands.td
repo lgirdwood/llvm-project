@@ -84,6 +84,13 @@ def uimm4 : Immediate<i32, [{ return Imm >= 0 && Imm <= 15; }], "Uimm4_AsmOperan
   let DecoderMethod = "decodeUimm4Operand";
 }
 
+// simm4_x8 predicate - Immediate in the range [-64,56] step 8 (4-bit signed)
+def Simm4_x8_AsmOperand : ImmAsmOperand<"Simm4_x8">;
+def simm4_x8 : Immediate<i32, [{ return Imm >= -64 && Imm <= 56 && (Imm % 8 == 0); }], "Simm4_x8_AsmOperand"> {
+  let EncoderMethod = "getUimm4_x8OpValue";
+  let DecoderMethod = "decodeSimm4_x8Operand";
+}
+
 // uimm4_x8 predicate - Immediate in the range [-64,120] mapped as 4 bits
 def Uimm4_x8_AsmOperand : ImmAsmOperand<"Uimm4_x8">;
 def uimm4_x8 : Immediate<i32, [{ return Imm >= -64 && Imm <= 120 && (Imm % 8 == 0); }], "Uimm4_x8_AsmOperand"> {
@@ -293,6 +300,7 @@ def addr_ish1 : ComplexPattern<iPTR, 2, "selectMemRegAddrISH1", [frameindex]>;
 def addr_ish2 : ComplexPattern<iPTR, 2, "selectMemRegAddrISH2", [frameindex]>;
 def addr_ish4 : ComplexPattern<iPTR, 2, "selectMemRegAddrISH4", [frameindex]>;
 def addr_ish8 : ComplexPattern<iPTR, 2, "selectMemRegAddrISH8", [frameindex]>;
+def addr_uimm4_x8 : ComplexPattern<iPTR, 2, "selectMemRegAddrUImm4x8", [frameindex]>;
 
 //===----------------------------------------------------------------------===//
 // Symbolic address operands

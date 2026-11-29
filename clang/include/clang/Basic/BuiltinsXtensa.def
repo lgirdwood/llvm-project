@@ -49,21 +49,21 @@ TARGET_BUILTIN(__builtin_xtensa_ae_s16x4_ip, "vLLiv**i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s16_0_xp, "vLLiv**i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s32_l_xp, "vLLiv**i", "n", "")
 
-// Alignment & State Loads — alignment token (LLi) is explicit
+// Alignment & State Loads — alignment token (V1LLi = ae_valign) is explicit
 // ae_la64_pp: primes alignment from ptr, returns (updated_ptr, align_token)
-TARGET_BUILTIN(__builtin_xtensa_ae_la64_pp, "LLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_la128_pp, "LLiv**", "n", "")
-// ae_la32x2_ip(align_in, void** ptr) -> {data, align_out, ptr_out}
-TARGET_BUILTIN(__builtin_xtensa_ae_la32x2_ip, "LLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_la16x4_ip, "LLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_la24x2_ip, "LLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_la24_ip, "LLiLLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la64_pp, "V1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la128_pp, "V1LLiv**", "n", "")
+// ae_la32x2_ip(V1LLi *align, void** ptr) -> data (updates *align and *ptr)
+TARGET_BUILTIN(__builtin_xtensa_ae_la32x2_ip, "LLiV1LLi*v**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la16x4_ip, "LLiV1LLi*v**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la24x2_ip, "LLiV1LLi*v**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la24_ip, "LLiV1LLi*v**", "n", "")
 
 TARGET_BUILTIN(__builtin_xtensa_ae_la16x4pos_pc, "vvC*", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_la32x2pos_pc, "vvC*", "n", "")
 // ae_sa64pos_fp(align, void*) -- flushes alignment buffer to memory
-TARGET_BUILTIN(__builtin_xtensa_ae_sa64pos_fp, "vLLivC*", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_sa128pos_fp, "vLLivC*", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa64pos_fp, "vV1LLivC*", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa128pos_fp, "vV1LLivC*", "n", "")
 
 // Circular Base Loads
 TARGET_BUILTIN(__builtin_xtensa_ae_l16_xc, "LLiv**i", "n", "")
@@ -89,12 +89,12 @@ TARGET_BUILTIN(__builtin_xtensa_ae_s32_l_xc, "vLLiv**i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s32_l_xc1, "vLLiv**i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s32x2_xc, "vLLiv**i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s32x2_xc1, "vLLiv**i", "n", "")
-// ae_sa32x2_ip(data, align_in, void**) -> LLi (updated align token)
-TARGET_BUILTIN(__builtin_xtensa_ae_sa16x4_ip, "LLiLLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_sa16x4_ic, "LLiLLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_sa32x2_ip, "LLiLLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_sa32x2_ic, "LLiLLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_sa24x2_ip, "LLiLLiLLiv**", "n", "")
+// ae_sa32x2_ip(data, align_in, void**) -> V1LLi (updated align token)
+TARGET_BUILTIN(__builtin_xtensa_ae_sa16x4_ip, "V1LLiLLiV1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa16x4_ic, "V1LLiLLiV1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa32x2_ip, "V1LLiLLiV1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa32x2_ic, "V1LLiLLiV1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa24x2_ip, "V1LLiLLiV1LLiv**", "n", "")
 
 // MAC and Arithmetic Operations
 TARGET_BUILTIN(__builtin_xtensa_float_sx2, "LLiLLiIi", "n", "")
@@ -351,7 +351,7 @@ TARGET_BUILTIN(__builtin_xtensa_ae_l64_i, "LLivC*i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s64_i, "vLLiv*i", "n", "")
 
 // Initialize store alignment register
-TARGET_BUILTIN(__builtin_xtensa_ae_zalign64, "LLi", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_zalign64, "V1LLi", "n", "")
 
 // Simultaneous saturating add and subtract (2 results via pointers)
 TARGET_BUILTIN(__builtin_xtensa_ae_addandsub32s, "vLLi*LLi*LLiLLi", "n", "")
@@ -375,14 +375,14 @@ TARGET_BUILTIN(__builtin_xtensa_ae_zext16, "ii", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_movab2, "ii", "n", "")
 
 // HiFi5 128-bit Loads (dual-output via pointers + ptr update)
-TARGET_BUILTIN(__builtin_xtensa_ae_la32x2x2_ip, "vLLi*LLi*LLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_la16x4x2_ip, "vLLi*LLi*LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la32x2x2_ip, "vLLi*LLi*V1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_la16x4x2_ip, "vLLi*LLi*V1LLiv**", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_l32x2x2_xc, "vLLi*LLi*v**i", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_l32x2x2_xc1, "vLLi*LLi*v**i", "n", "")
 
 // HiFi5 128-bit Stores (dual-input + ptr update)
-TARGET_BUILTIN(__builtin_xtensa_ae_sa32x2x2_ip, "vLLiLLiLLiv**", "n", "")
-TARGET_BUILTIN(__builtin_xtensa_ae_sa16x4x2_ip, "vLLiLLiLLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa32x2x2_ip, "vLLiLLiV1LLiv**", "n", "")
+TARGET_BUILTIN(__builtin_xtensa_ae_sa16x4x2_ip, "vLLiLLiV1LLiv**", "n", "")
 TARGET_BUILTIN(__builtin_xtensa_ae_s32x2x2_xc1, "vLLiLLiv**i", "n", "")
 
 // HiFi5 MACs (dual-output via pointers)

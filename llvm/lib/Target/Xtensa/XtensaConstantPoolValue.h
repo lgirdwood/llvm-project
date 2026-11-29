@@ -33,7 +33,8 @@ enum XtensaCPKind {
   CPExtSymbol,
   CPBlockAddress,
   CPMachineBasicBlock,
-  CPJumpTable
+  CPJumpTable,
+  CPConstPool
 };
 
 enum XtensaCPModifier {
@@ -94,6 +95,7 @@ public:
     return Kind == XtensaCP::CPMachineBasicBlock;
   }
   bool isJumpTable() const { return Kind == XtensaCP::CPJumpTable; }
+  bool isConstPool() const { return Kind == XtensaCP::CPConstPool; }
 
   int getExistingMachineCPValue(MachineConstantPool *CP,
                                 Align Alignment) override;
@@ -134,6 +136,7 @@ public:
                                             XtensaCP::XtensaCPKind Kind);
 
   const BlockAddress *getBlockAddress() const;
+  const Constant *getConstVal() const { return CVal; }
 
   int getExistingMachineCPValue(MachineConstantPool *CP,
                                 Align Alignment) override;
@@ -146,7 +149,7 @@ public:
 
   void print(raw_ostream &O) const override;
   static bool classof(const XtensaConstantPoolValue *APV) {
-    return APV->isBlockAddress();
+    return APV->isBlockAddress() || APV->isConstPool();
   }
 
   bool equals(const XtensaConstantPoolConstant *A) const {

@@ -93,10 +93,22 @@ bool Xtensa::isValidAddrOffsetForOpcode(unsigned Opcode, int64_t Offset) {
   case Xtensa::S16I:
     Scale = 2;
     break;
+  case Xtensa::AE_LALIGN64_I:
+  case Xtensa::AE_SALIGN64_I:
+  case Xtensa::AE_LALIGN64_I_HIFI3:
+  case Xtensa::AE_SALIGN64_I_HIFI3:
+    return (Offset >= -64 && Offset <= 56) && ((Offset & 0x7) == 0);
   case Xtensa::AE_S64_I_HIFI3:
   case Xtensa::AE_L64_I_HIFI3:
     Scale = 8;
     break;
+  case Xtensa::AE_L32_I_HIFI4:
+  case Xtensa::AE_S32_L_I_HIFI4:
+  case Xtensa::AE_L32_I_HIFI4_FPR:
+  case Xtensa::AE_S32_L_I_HIFI4_FPR:
+  case Xtensa::AE_L32_I_HIFI3:
+  case Xtensa::AE_S32_L_I_HIFI3:
+    return (Offset >= -32 && Offset <= 28) && ((Offset & 0x3) == 0);
   case Xtensa::LEA_ADD:
     return (Offset >= -128 && Offset <= 127);
   default:
