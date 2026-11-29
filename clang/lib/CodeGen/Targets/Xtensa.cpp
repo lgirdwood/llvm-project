@@ -45,7 +45,10 @@ public:
 
       if (NeededArgGPRs > 0 && NeededArgGPRs <= ArgGPRsLeft) {
         ArgGPRsLeft -= NeededArgGPRs;
-        return ABIArgInfo::getDirect();
+        if (Size <= 32)
+          return ABIArgInfo::getDirect(llvm::Type::getInt32Ty(getVMContext()));
+        return ABIArgInfo::getDirect(llvm::ArrayType::get(
+            llvm::Type::getInt32Ty(getVMContext()), NeededArgGPRs));
       }
 
       // If there are not enough registers, fall back to indirect (byval on stack).
@@ -72,8 +75,15 @@ public:
 
     if (isAggregateTypeForABI(RetTy)) {
       uint64_t Size = getContext().getTypeSize(RetTy);
-      if (Size <= 16 * 8) // max 4 registers: a2, a3, a4, a5 (16 bytes)
-        return ABIArgInfo::getDirect();
+      if (isEmptyRecord(getContext(), RetTy, true) && Size == 0)
+        return ABIArgInfo::getIgnore();
+
+      if (Size <= 16 * 8) { // max 4 registers: a2, a3, a4, a5 (16 bytes)
+        if (Size <= 32)
+          return ABIArgInfo::getDirect(llvm::Type::getInt32Ty(getVMContext()));
+        return ABIArgInfo::getDirect(llvm::ArrayType::get(
+            llvm::Type::getInt32Ty(getVMContext()), (Size + 31) / 32));
+      }
 
       return getNaturalAlignIndirect(RetTy,
                                      getDataLayout().getAllocaAddrSpace());
