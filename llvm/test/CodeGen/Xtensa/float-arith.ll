@@ -197,12 +197,11 @@ define float @fnmadd_s(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    wfr f8, a2
 ; XTENSA-NEXT:    const.s f9, 0
 ; XTENSA-NEXT:    add.s f8, f8, f9
-; XTENSA-NEXT:    neg.s f8, f8
 ; XTENSA-NEXT:    wfr f10, a4
 ; XTENSA-NEXT:    add.s f9, f10, f9
 ; XTENSA-NEXT:    neg.s f9, f9
 ; XTENSA-NEXT:    wfr f10, a3
-; XTENSA-NEXT:    madd.s f9, f8, f10
+; XTENSA-NEXT:    msub.s f9, f8, f10
 ; XTENSA-NEXT:    rfr a2, f9
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
@@ -223,12 +222,11 @@ define float @fnmadd_s_2(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    wfr f8, a3
 ; XTENSA-NEXT:    const.s f9, 0
 ; XTENSA-NEXT:    add.s f8, f8, f9
-; XTENSA-NEXT:    neg.s f8, f8
 ; XTENSA-NEXT:    wfr f10, a4
 ; XTENSA-NEXT:    add.s f9, f10, f9
 ; XTENSA-NEXT:    neg.s f9, f9
 ; XTENSA-NEXT:    wfr f10, a2
-; XTENSA-NEXT:    madd.s f9, f10, f8
+; XTENSA-NEXT:    msub.s f9, f8, f10
 ; XTENSA-NEXT:    rfr a2, f9
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
@@ -289,10 +287,9 @@ define float @fnmsub_s(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    wfr f8, a2
 ; XTENSA-NEXT:    const.s f9, 0
 ; XTENSA-NEXT:    add.s f8, f8, f9
-; XTENSA-NEXT:    neg.s f8, f8
 ; XTENSA-NEXT:    wfr f9, a3
 ; XTENSA-NEXT:    wfr f10, a4
-; XTENSA-NEXT:    madd.s f10, f8, f9
+; XTENSA-NEXT:    msub.s f10, f8, f9
 ; XTENSA-NEXT:    rfr a2, f10
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
@@ -311,10 +308,9 @@ define float @fnmsub_s_2(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    wfr f8, a3
 ; XTENSA-NEXT:    const.s f9, 0
 ; XTENSA-NEXT:    add.s f8, f8, f9
-; XTENSA-NEXT:    neg.s f8, f8
 ; XTENSA-NEXT:    wfr f9, a2
 ; XTENSA-NEXT:    wfr f10, a4
-; XTENSA-NEXT:    madd.s f10, f9, f8
+; XTENSA-NEXT:    msub.s f10, f8, f9
 ; XTENSA-NEXT:    rfr a2, f10
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
@@ -332,10 +328,9 @@ define float @fmadd_s_contract(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    or a1, a8, a8
 ; XTENSA-NEXT:    wfr f8, a3
 ; XTENSA-NEXT:    wfr f9, a2
-; XTENSA-NEXT:    mul.s f8, f9, f8
-; XTENSA-NEXT:    wfr f9, a4
-; XTENSA-NEXT:    add.s f8, f8, f9
-; XTENSA-NEXT:    rfr a2, f8
+; XTENSA-NEXT:    wfr f10, a4
+; XTENSA-NEXT:    madd.s f10, f9, f8
+; XTENSA-NEXT:    rfr a2, f10
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
 ; XTENSA-NEXT:    ret
@@ -352,10 +347,10 @@ define float @fmsub_s_contract(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    wfr f8, a4
 ; XTENSA-NEXT:    const.s f9, 0
 ; XTENSA-NEXT:    add.s f8, f8, f9
+; XTENSA-NEXT:    neg.s f8, f8
 ; XTENSA-NEXT:    wfr f9, a3
 ; XTENSA-NEXT:    wfr f10, a2
-; XTENSA-NEXT:    mul.s f9, f10, f9
-; XTENSA-NEXT:    sub.s f8, f9, f8
+; XTENSA-NEXT:    madd.s f8, f10, f9
 ; XTENSA-NEXT:    rfr a2, f8
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
@@ -376,12 +371,11 @@ define float @fnmadd_s_contract(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    add.s f8, f8, f9
 ; XTENSA-NEXT:    wfr f10, a2
 ; XTENSA-NEXT:    add.s f10, f10, f9
-; XTENSA-NEXT:    mul.s f8, f10, f8
-; XTENSA-NEXT:    neg.s f8, f8
-; XTENSA-NEXT:    wfr f10, a4
-; XTENSA-NEXT:    add.s f9, f10, f9
-; XTENSA-NEXT:    sub.s f8, f8, f9
-; XTENSA-NEXT:    rfr a2, f8
+; XTENSA-NEXT:    wfr f11, a4
+; XTENSA-NEXT:    add.s f9, f11, f9
+; XTENSA-NEXT:    neg.s f9, f9
+; XTENSA-NEXT:    msub.s f9, f10, f8
+; XTENSA-NEXT:    rfr a2, f9
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
 ; XTENSA-NEXT:    ret
@@ -404,10 +398,9 @@ define float @fnmsub_s_contract(float %a, float %b, float %c) nounwind {
 ; XTENSA-NEXT:    add.s f8, f8, f9
 ; XTENSA-NEXT:    wfr f10, a2
 ; XTENSA-NEXT:    add.s f9, f10, f9
-; XTENSA-NEXT:    mul.s f8, f9, f8
-; XTENSA-NEXT:    wfr f9, a4
-; XTENSA-NEXT:    sub.s f8, f9, f8
-; XTENSA-NEXT:    rfr a2, f8
+; XTENSA-NEXT:    wfr f10, a4
+; XTENSA-NEXT:    msub.s f10, f9, f8
+; XTENSA-NEXT:    rfr a2, f10
 ; XTENSA-NEXT:    addi a8, a1, 16
 ; XTENSA-NEXT:    or a1, a8, a8
 ; XTENSA-NEXT:    ret
