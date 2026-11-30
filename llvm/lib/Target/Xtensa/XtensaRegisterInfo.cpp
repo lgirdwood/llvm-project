@@ -70,6 +70,15 @@ BitVector XtensaRegisterInfo::getReservedRegs(const MachineFunction &MF) const {
     Reserved.set(Xtensa::U2);
     Reserved.set(Xtensa::U3);
   }
+  if (STI.hasHIFI4VFPU()) {
+    // AudioEngineLX scalar FP comparisons write 2-bit pairs (b0:b1, ...) and
+    // reject odd BR registers.
+    static const MCPhysReg OddBRs[] = {
+        Xtensa::B1, Xtensa::B3,  Xtensa::B5,  Xtensa::B7,
+        Xtensa::B9, Xtensa::B11, Xtensa::B13, Xtensa::B15};
+    for (MCPhysReg Reg : OddBRs)
+      Reserved.set(Reg);
+  }
 
   return Reserved;
 }

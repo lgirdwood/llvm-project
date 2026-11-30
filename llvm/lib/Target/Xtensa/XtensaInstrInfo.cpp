@@ -141,9 +141,18 @@ void XtensaInstrInfo::copyPhysReg(MachineBasicBlock &MBB,
   }
 
   if (STI.hasSingleFloat() && Xtensa::FPRRegClass.contains(SrcReg) &&
-      Xtensa::FPRRegClass.contains(DestReg))
-    Opcode = Xtensa::MOV_S;
-  else if (STI.hasSingleFloat() && Xtensa::FPRRegClass.contains(SrcReg) &&
+      Xtensa::FPRRegClass.contains(DestReg)) {
+    if (!STI.hasSingleFloatLS() && STI.hasHIFI3() && !STI.hasHIFI5()) {
+      BuildMI(MBB, MBBI, DL, get(Xtensa::AE_OR_HIFI3_FPR), DestReg)
+          .addReg(SrcReg, getKillRegState(KillSrc))
+          .addReg(SrcReg, getKillRegState(KillSrc));
+    } else {
+      BuildMI(MBB, MBBI, DL, get(Xtensa::MOV_S), DestReg)
+          .addReg(SrcReg, getKillRegState(KillSrc));
+    }
+    return;
+  }
+  if (STI.hasSingleFloat() && Xtensa::FPRRegClass.contains(SrcReg) &&
            Xtensa::ARRegClass.contains(DestReg))
     Opcode = Xtensa::RFR;
   else if (STI.hasSingleFloat() && Xtensa::ARRegClass.contains(SrcReg) &&

@@ -316,11 +316,13 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
         setOperationAction(ISD::FMA, VT, Legal);
         setOperationAction(ISD::FMUL, VT, Legal);
         setOperationAction(ISD::FNEG, VT, Legal);
-        // Standalone 24-bit FP cores (e.g. TGL HiFi3) use hardware Newton-Raphson
-        // lowering; HiFi4/HiFi5 cores where NR seed instructions are FLIX-only expand
-        // FDIV/FSQRT to libcalls (__divsf3 / sqrtf) so valid 24-bit encodings emit.
-        setOperationAction(ISD::FDIV,  VT, Subtarget.hasSingleFloatLS() ? Custom : Expand);
-        setOperationAction(ISD::FSQRT, VT, Subtarget.hasSingleFloatLS() ? Custom : Expand);
+        // Standalone 24-bit FP cores (e.g. TGL HiFi3) and HiFi3/HiFi4 cores with
+        // Format-3 FLIX NR seed bundles (e.g. ACE15/ACE30) use hardware
+        // Newton-Raphson lowering for single-precision FDIV and FSQRT.
+        bool HasHardwareNR = Subtarget.hasSingleFloatLS() ||
+                             (Subtarget.hasHIFI3() && !Subtarget.hasHIFI5());
+        setOperationAction(ISD::FDIV,  VT, HasHardwareNR ? Custom : Expand);
+        setOperationAction(ISD::FSQRT, VT, HasHardwareNR ? Custom : Expand);
       } else {
         setOperationAction(ISD::FABS, VT, Expand);
         setOperationAction(ISD::FADD, VT, Expand);
@@ -344,10 +346,15 @@ XtensaTargetLowering::XtensaTargetLowering(const TargetMachine &TM,
   if (Subtarget.hasSingleFloat()) {
     setOperationAction(ISD::BITCAST, MVT::i32, Legal);
     setOperationAction(ISD::BITCAST, MVT::f32, Legal);
-    setOperationAction(ISD::UINT_TO_FP, MVT::i32, Legal);
-    setOperationAction(ISD::SINT_TO_FP, MVT::i32, Legal);
-    setOperationAction(ISD::FP_TO_UINT, MVT::i32, Legal);
-    setOperationAction(ISD::FP_TO_SINT, MVT::i32, Legal);
+    // Standalone 24-bit FP conversions exist when hasSingleFloatLS(); on HiFi3/HiFi4
+    // cores (hasHIFI3 && !hasHIFI5) they exist as 88-bit Format-3 FLIX bundles.
+    bool HasHardwareFPConv =
+        Subtarget.hasSingleFloatLS() || (Subtarget.hasHIFI3() && !Subtarget.hasHIFI5());
+    auto FloatConvAction = HasHardwareFPConv ? Legal : Expand;
+    setOperationAction(ISD::UINT_TO_FP, MVT::i32, FloatConvAction);
+    setOperationAction(ISD::SINT_TO_FP, MVT::i32, FloatConvAction);
+    setOperationAction(ISD::FP_TO_UINT, MVT::i32, FloatConvAction);
+    setOperationAction(ISD::FP_TO_SINT, MVT::i32, FloatConvAction);
   } else {
     setOperationAction(ISD::BITCAST, MVT::i32, Expand);
     setOperationAction(ISD::BITCAST, MVT::f32, Expand);
@@ -1857,13 +1864,15 @@ SDValue XtensaTargetLowering::LowerFDIV_S(SDValue Op,
   SDValue Dividend = Op.getOperand(0); // a
   SDValue Divisor  = Op.getOperand(1); // b
 
+  bool UseFlixNR = !Subtarget.hasSingleFloatLS();
+  unsigned Recip0Opc = UseFlixNR ? Xtensa::RECIP0_S_FLIX : Xtensa::RECIP0_S;
+  unsigned Nexp01Opc = UseFlixNR ? Xtensa::NEXP01_S_FLIX : Xtensa::NEXP01_S;
+
   // recip0.s r0, b — initial reciprocal estimate (1-input, 1-output)
-  SDValue R0 = SDValue(
-      DAG.getMachineNode(Xtensa::RECIP0_S, DL, VT, Divisor), 0);
+  SDValue R0 = SDValue(DAG.getMachineNode(Recip0Opc, DL, VT, Divisor), 0);
 
   // nexp01.s x0, b — correction term x = 1 - b*r0 (1-input, 1-output)
-  SDValue X0 = SDValue(
-      DAG.getMachineNode(Xtensa::NEXP01_S, DL, VT, Divisor), 0);
+  SDValue X0 = SDValue(DAG.getMachineNode(Nexp01Opc, DL, VT, Divisor), 0);
 
   // madd.s r0, x0, r0  →  r0 += x0 * r0  (first Newton-Raphson step)
   // MADD_S: (outs FPR:$r), (ins FPR:$a, FPR:$s, FPR:$t), Constraints $r = $a
@@ -1872,8 +1881,7 @@ SDValue XtensaTargetLowering::LowerFDIV_S(SDValue Op,
       DAG.getMachineNode(Xtensa::MADD_S, DL, VT, R0, X0, R0), 0);
 
   // nexp01.s x1, b — second correction term
-  SDValue X1 = SDValue(
-      DAG.getMachineNode(Xtensa::NEXP01_S, DL, VT, Divisor), 0);
+  SDValue X1 = SDValue(DAG.getMachineNode(Nexp01Opc, DL, VT, Divisor), 0);
 
   // madd.s r1, x1, r1  →  r1 += x1 * r1  (second refinement)
   SDValue R2 = SDValue(
@@ -1898,11 +1906,13 @@ SDValue XtensaTargetLowering::LowerFSQRT_S(SDValue Op,
 
   SDValue Operand = Op.getOperand(0); // a
 
+  bool UseFlixNR = !Subtarget.hasSingleFloatLS();
+  unsigned Sqrt0Opc = UseFlixNR ? Xtensa::SQRT0_S_FLIX : Xtensa::SQRT0_S;
+  unsigned Rsqrt0Opc = UseFlixNR ? Xtensa::RSQRT0_S_FLIX : Xtensa::RSQRT0_S;
+
   // Initial estimates (both 1-input, 1-output)
-  SDValue Sqrt0 = SDValue(
-      DAG.getMachineNode(Xtensa::SQRT0_S,  DL, VT, Operand), 0);
-  SDValue Rsqrt0 = SDValue(
-      DAG.getMachineNode(Xtensa::RSQRT0_S, DL, VT, Operand), 0);
+  SDValue Sqrt0 = SDValue(DAG.getMachineNode(Sqrt0Opc, DL, VT, Operand), 0);
+  SDValue Rsqrt0 = SDValue(DAG.getMachineNode(Rsqrt0Opc, DL, VT, Operand), 0);
 
   // madd.s sqrt0, rsqrt0, sqrt0  →  sqrt0  += rsqrt0 * sqrt0
   // MADD_S: (ins FPR:$a, FPR:$s, FPR:$t), Constraints $r = $a

@@ -1284,7 +1284,7 @@ def ADDEXPM_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
 }
 
 def CEIL_S : RRR_Inst<0x00, 0x0A, 0x0B, (outs AR:$r), (ins FPR:$s, uimm4:$imm),
-                     "ceil.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]> {
+                     "ceil.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]> {
   bits<4> imm;
 
   let t = imm;
@@ -1338,16 +1338,68 @@ def DIVN_S : RRR_Inst<0x00, 0x0A, 0x07, (outs FPR:$r), (ins FPR:$s, FPR:$t),
                      "divn.s\t$r, $s, $t", []>, Requires<[HasSingleFloat]>;
 
 def FLOAT_S : RRR_Inst<0x00, 0x0A, 0x0c, (outs FPR:$r), (ins AR:$s, uimm4:$imm),
-                      "float.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]> {
+                      "float.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]> {
   bits<4> imm;
 
   let t = imm;
 }
 
-def : Pat<(f32 (sint_to_fp AR:$s)), (FLOAT_S AR:$s, 0)>;
+let isCodeGenOnly = 1, hasSideEffects = 0,
+    Predicates = [HasHIFI3, HasNoHIFI5, HasSingleFloatNoLS] in {
+  def FLOAT_S_FLIX
+      : XtensaInst88<(outs FPR:$r), (ins AR:$s, uimm4:$imm),
+                     "float.s\t$r, $s, $imm", []> {
+    let Inst = 0;
+  }
+  def UFLOAT_S_FLIX
+      : XtensaInst88<(outs FPR:$r), (ins AR:$s, uimm4:$imm),
+                     "ufloat.s\t$r, $s, $imm", []> {
+    let Inst = 0;
+  }
+  def TRUNC_S_FLIX
+      : XtensaInst88<(outs AR:$r), (ins FPR:$s, uimm4:$imm),
+                     "trunc.s\t$r, $s, $imm", []> {
+    let Inst = 0;
+  }
+  def UTRUNC_S_FLIX
+      : XtensaInst88<(outs AR:$r), (ins FPR:$s, uimm4:$imm),
+                     "utrunc.s\t$r, $s, $imm", []> {
+    let Inst = 0;
+  }
+  def RECIP0_S_FLIX
+      : XtensaInst88<(outs FPR:$r), (ins FPR:$s),
+                     "recip0.s\t$r, $s", []> {
+    let Inst = 0;
+  }
+  def NEXP01_S_FLIX
+      : XtensaInst88<(outs FPR:$r), (ins FPR:$s),
+                     "nexp01.s\t$r, $s", []> {
+    let Inst = 0;
+  }
+  def RSQRT0_S_FLIX
+      : XtensaInst88<(outs FPR:$r), (ins FPR:$s),
+                     "rsqrt0.s\t$r, $s", []> {
+    let Inst = 0;
+  }
+  def SQRT0_S_FLIX
+      : XtensaInst88<(outs FPR:$r), (ins FPR:$s),
+                     "sqrt0.s\t$r, $s", []> {
+    let Inst = 0;
+  }
+}
+
+def : Pat<(f32 (sint_to_fp AR:$s)), (FLOAT_S AR:$s, 0)>, Requires<[HasSingleFloatLS]>;
+def : Pat<(f32 (sint_to_fp AR:$s)), (FLOAT_S_FLIX AR:$s, 0)>,
+      Requires<[HasHIFI3, HasNoHIFI5, HasSingleFloatNoLS]>;
+def : Pat<(f32 (uint_to_fp AR:$s)), (UFLOAT_S_FLIX AR:$s, 0)>,
+      Requires<[HasHIFI3, HasNoHIFI5, HasSingleFloatNoLS]>;
+def : Pat<(i32 (fp_to_sint FPR:$s)), (TRUNC_S_FLIX FPR:$s, 0)>,
+      Requires<[HasHIFI3, HasNoHIFI5, HasSingleFloatNoLS]>;
+def : Pat<(i32 (fp_to_uint FPR:$s)), (UTRUNC_S_FLIX FPR:$s, 0)>,
+      Requires<[HasHIFI3, HasNoHIFI5, HasSingleFloatNoLS]>;
 
 def FLOOR_S : RRR_Inst<0x00, 0x0A, 0x0A, (outs AR:$r), (ins FPR:$s, uimm4:$imm),
-                      "floor.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]> {
+                      "floor.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]> {
   bits<4> imm;
 
   let t = imm;
@@ -1385,7 +1437,7 @@ def MKSADJ_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
 // FP move instructions
 def MOV_S : RRR_Inst<0x00, 0x0A, 0x0f, (outs FPR:$r), (ins FPR:$s),
                     "mov.s\t$r, $s",
-                    [(set FPR:$r, (Xtensa_movs FPR:$s))]>, Requires<[HasSingleFloat]> {
+                    [(set FPR:$r, (Xtensa_movs FPR:$s))]>, Requires<[HasSingleFloatLS]> {
   let t = 0x00;
 }
 
@@ -1421,7 +1473,7 @@ def : Pat<(fma (fneg FPR:$r1), FPR:$r2, FPR:$r3),
           (MSUB_S $r3, $r1, $r2)>;
 
 def NEXP01_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
-                       "nexp01.s\t$r, $s", []>, Requires<[HasSingleFloat]> {
+                       "nexp01.s\t$r, $s", []>, Requires<[HasSingleFloatLS]> {
   let t = 0x0B;
 }
 
@@ -1432,7 +1484,7 @@ def NEG_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
 }
 
 def RECIP0_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
-                       "recip0.s\t$r, $s", []>, Requires<[HasSingleFloat]> {
+                       "recip0.s\t$r, $s", []>, Requires<[HasSingleFloatLS]> {
   let t = 0x08;
 }
 
@@ -1443,48 +1495,48 @@ def RFR : RRR_Inst<0x00, 0x0A, 0x0f, (outs AR:$r), (ins FPR:$s),
 }
 
 def ROUND_S : RRR_Inst<0x00, 0x0A, 0x08, (outs AR:$r), (ins FPR:$s, uimm4:$imm),
-                      "round.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]> {
+                      "round.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]> {
   bits<4> imm;
 
   let t = imm;
 }
 
 def RSQRT0_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
-                       "rsqrt0.s\t$r, $s", []>, Requires<[HasSingleFloat]> {
+                       "rsqrt0.s\t$r, $s", []>, Requires<[HasSingleFloatLS]> {
   let t = 0x0A;
 }
 
 def SQRT0_S : RRR_Inst<0x00, 0x0A, 0x0F, (outs FPR:$r), (ins FPR:$s),
-                      "sqrt0.s\t$r, $s", []>, Requires<[HasSingleFloat]> {
+                      "sqrt0.s\t$r, $s", []>, Requires<[HasSingleFloatLS]> {
   let t = 0x09;
 }
 
 def TRUNC_S : RRR_Inst<0x00, 0x0A, 0x09, (outs AR:$r), (ins FPR:$s, uimm4:$imm),
-                      "trunc.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]>  {
+                      "trunc.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]>  {
   bits<4> imm;
 
   let t = imm;
 }
 
-def : Pat<(i32 (fp_to_sint FPR:$s)), (TRUNC_S FPR:$s, 0)>;
+def : Pat<(i32 (fp_to_sint FPR:$s)), (TRUNC_S FPR:$s, 0)>, Requires<[HasSingleFloatLS]>;
 
 def UFLOAT_S : RRR_Inst<0x00, 0x0A, 0x0D, (outs FPR:$r), (ins AR:$s, uimm4:$imm),
-                       "ufloat.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]>  {
+                       "ufloat.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]>  {
   bits<4> imm;
 
   let t = imm;
 }
 
-def : Pat<(f32 (uint_to_fp AR:$s)), (UFLOAT_S AR:$s, 0)>;
+def : Pat<(f32 (uint_to_fp AR:$s)), (UFLOAT_S AR:$s, 0)>, Requires<[HasSingleFloatLS]>;
 
 def UTRUNC_S : RRR_Inst<0x00, 0x0A, 0x0e, (outs AR:$r), (ins FPR:$s, uimm4:$imm),
-                       "utrunc.s\t$r, $s, $imm", []>, Requires<[HasSingleFloat]>  {
+                       "utrunc.s\t$r, $s, $imm", []>, Requires<[HasSingleFloatLS]>  {
   bits<4> imm;
 
   let t = imm;
 }
 
-def : Pat<(i32 (fp_to_uint FPR:$s)), (UTRUNC_S FPR:$s, 0)>;
+def : Pat<(i32 (fp_to_uint FPR:$s)), (UTRUNC_S FPR:$s, 0)>, Requires<[HasSingleFloatLS]>;
 
 def WFR : RRR_Inst<0x00, 0x0A, 0x0f, (outs FPR:$r), (ins AR:$s),
                   "wfr\t$r, $s",

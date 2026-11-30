@@ -447,6 +447,68 @@ static bool needsNibbleRearrange(unsigned Opcode) {
   }
 }
 
+/// Apply target-specific byte/nibble fixups for 24-bit (3-byte) encodings
+/// where TableGen's field order differs from hardware/GAS.
+static void fixupSize3Encoding(APInt &Inst, unsigned Opcode,
+                               const MCSubtargetInfo &STI) {
+  if (needsNibbleRearrange(Opcode)) {
+    uint32_t Val = Inst.extractBitsAsZExtValue(24, 0);
+    uint8_t b0 = Val & 0xFF;
+    uint8_t b1 = (Val >> 8) & 0xFF;
+    uint8_t b2 = (Val >> 16) & 0xFF;
+    uint8_t newB0 = (b0 & 0xF0) | (b2 & 0x0F);
+    uint8_t newB2 = ((b0 & 0x0F) << 4) | ((b2 >> 4) & 0x0F);
+    uint32_t NewVal = newB0 | (b1 << 8) | (newB2 << 16);
+    Inst.insertBits(NewVal, 0, 24);
+    return;
+  }
+  if (needsByteSwap(Opcode)) {
+    uint32_t Val = Inst.extractBitsAsZExtValue(32, 0);
+    uint32_t NewVal =
+        ((Val & 0xFF) << 16) | (Val & 0xFF00) | ((Val >> 16) & 0xFF);
+    Inst.insertBits(NewVal, 0, 24);
+    return;
+  }
+  if (!STI.getFeatureBits()[Xtensa::FeatureHIFI4VFPU])
+    return;
+
+  uint32_t Val = Inst.extractBitsAsZExtValue(24, 0);
+  switch (Opcode) {
+  // AudioEngineLX scalar FP 3-reg arithmetic encodes (r, s, t) in (11:8, 7:4, 15:12)
+  // rather than standard FP2000 (15:12, 11:8, 7:4).
+  case Xtensa::ADD_S:
+  case Xtensa::SUB_S:
+  case Xtensa::MUL_S:
+  case Xtensa::MADD_S:
+  case Xtensa::MSUB_S:
+  case Xtensa::MADDN_S:
+  case Xtensa::DIVN_S: {
+    uint32_t R = (Val >> 12) & 0xFu;
+    uint32_t S = (Val >> 8) & 0xFu;
+    uint32_t T = (Val >> 4) & 0xFu;
+    Val = (Val & 0xFF000Fu) | (T << 12) | (R << 8) | (S << 4);
+    Inst.insertBits(Val, 0, 24);
+    break;
+  }
+  // AudioEngineLX scalar FP comparisons swap s and t nibbles in (11:8, 7:4).
+  case Xtensa::OEQ_S:
+  case Xtensa::OLT_S:
+  case Xtensa::OLE_S:
+  case Xtensa::UEQ_S:
+  case Xtensa::ULT_S:
+  case Xtensa::ULE_S:
+  case Xtensa::UN_S: {
+    uint32_t S = (Val >> 8) & 0xFu;
+    uint32_t T = (Val >> 4) & 0xFu;
+    Val = (Val & 0xFFF00Fu) | (T << 8) | (S << 4);
+    Inst.insertBits(Val, 0, 24);
+    break;
+  }
+  default:
+    break;
+  }
+}
+
 bool XtensaMCCodeEmitter::isStandaloneHiFiInstr(const MCInst &MI, StringRef Name,
                                                 const MCSubtargetInfo &STI) const {
   bool IsStandalone = false;
@@ -887,6 +949,73 @@ void XtensaMCCodeEmitter::encodeInstruction(const MCInst &MI,
     for (unsigned I = 0; I < 11; ++I) {
       CB.push_back(char(Data[I]));
     }
+    return;
+  }
+
+  // Emit single-precision int<->float conversions wrapped in a Format-3 (0x1F)
+  // 88-bit FLIX bundle with NOPs in slots 1..3 for HiFi3/HiFi4 targets that lack
+  // 24-bit standalone encodings.
+  if (Opcode == Xtensa::FLOAT_S_FLIX || Opcode == Xtensa::UFLOAT_S_FLIX ||
+      Opcode == Xtensa::TRUNC_S_FLIX || Opcode == Xtensa::UTRUNC_S_FLIX) {
+    unsigned R = Ctx.getRegisterInfo()->getEncodingValue(MI.getOperand(0).getReg());
+    unsigned S = Ctx.getRegisterInfo()->getEncodingValue(MI.getOperand(1).getReg());
+    unsigned Imm = static_cast<unsigned>(MI.getOperand(2).getImm()) & 0xF;
+    uint32_t Val0 = 0;
+    if (Opcode == Xtensa::FLOAT_S_FLIX)
+      Val0 = 0x1F0800u | (R << 12) | (S << 4) | Imm;
+    else if (Opcode == Xtensa::UFLOAT_S_FLIX)
+      Val0 = 0x1F0A00u | (R << 12) | (S << 4) | Imm;
+    else if (Opcode == Xtensa::TRUNC_S_FLIX)
+      Val0 = 0x1F0200u | (S << 12) | (R << 4) | Imm;
+    else
+      Val0 = 0x1F0100u | (S << 12) | (R << 4) | Imm;
+
+    constexpr uint32_t Val1 = 0x0F1670u;
+    constexpr uint32_t Val2 = 0x176011u;
+    constexpr uint32_t Val3 = 0x070B1Du;
+    uint32_t insn0 = 0x1Fu | ((Val0 & 0xFFu) << 8) | (((Val0 >> 13) & 0x7u) << 5) |
+                     ((Val1 & 0xFFFu) << 16) | ((Val2 & 0xFu) << 28);
+    uint32_t insn1 = (((Val0 >> 8) & 0xFu) << 6) | (((Val0 >> 12) & 0x1u) << 4) |
+                     (((Val0 >> 16) & 0x7u) << 29) |
+                     (((Val2 >> 4) & 0x1u) << 5) | (((Val2 >> 5) & 0x7u) << 10) |
+                     (((Val2 >> 8) & 0xFu) << 14) | (((Val2 >> 12) & 0x1u) << 13) |
+                     (((Val2 >> 13) & 0x1u) << 26) |
+                     (Val3 & 0xFu) | (((Val3 >> 4) & 0xFu) << 22) |
+                     (((Val3 >> 8) & 0xFu) << 18) | (((Val3 >> 12) & 0x3u) << 27);
+    uint32_t insn2 = ((Val0 >> 19) & 0x3u) | (((Val1 >> 12) & 0xFFu) << 2) |
+                     (((Val2 >> 14) & 0x7Fu) << 10) | (((Val3 >> 14) & 0x7Fu) << 17);
+    for (unsigned I = 0; I < 4; ++I)
+      CB.push_back(char((insn0 >> (I * 8)) & 0xFFu));
+    for (unsigned I = 0; I < 4; ++I)
+      CB.push_back(char((insn1 >> (I * 8)) & 0xFFu));
+    for (unsigned I = 0; I < 3; ++I)
+      CB.push_back(char((insn2 >> (I * 8)) & 0xFFu));
+    return;
+  }
+
+  // Emit single-precision Newton-Raphson seed instructions wrapped in a
+  // Format-3 (0x1F) 88-bit FLIX bundle with NOPs in slots 1..3 for HiFi3/HiFi4
+  // targets (ACE15/ACE30) whose standalone NR encodings are FLIX-only.
+  if (Opcode == Xtensa::RECIP0_S_FLIX || Opcode == Xtensa::NEXP01_S_FLIX ||
+      Opcode == Xtensa::RSQRT0_S_FLIX || Opcode == Xtensa::SQRT0_S_FLIX) {
+    unsigned R = Ctx.getRegisterInfo()->getEncodingValue(MI.getOperand(0).getReg());
+    unsigned S = Ctx.getRegisterInfo()->getEncodingValue(MI.getOperand(1).getReg());
+    uint8_t Bytes[11] = {0x1f, 0x15, 0x70, 0x06, 0x1d, 0xe3,
+                         0x6c, 0xc4, 0xc7, 0x7f, 0x39};
+    if (Opcode == Xtensa::NEXP01_S_FLIX) {
+      Bytes[5] = 0xa3;
+    } else if (Opcode == Xtensa::RSQRT0_S_FLIX) {
+      Bytes[5] = 0x23;
+      Bytes[6] = 0x6d;
+    } else if (Opcode == Xtensa::SQRT0_S_FLIX) {
+      Bytes[5] = 0x63;
+      Bytes[6] = 0x6d;
+    }
+    Bytes[3] |= static_cast<uint8_t>((R & 0xFu) << 4);
+    Bytes[4] |= static_cast<uint8_t>((S & 1u) << 5);
+    Bytes[5] |= static_cast<uint8_t>(((S >> 1) & 0x7u) << 2);
+    for (uint8_t B : Bytes)
+      CB.push_back(static_cast<char>(B));
     return;
   }
 
@@ -1627,6 +1756,8 @@ void XtensaMCCodeEmitter::encodeInstruction(const MCInst &MI,
         APInt SoleScratch(128, 0);
         getBinaryCodeForInstr(Sole, Fixups, SoleInst, SoleScratch, STI);
         unsigned SoleSize = MCII.get(Sole.getOpcode()).getSize();
+        if (SoleSize == 3)
+          fixupSize3Encoding(SoleInst, Sole.getOpcode(), STI);
         for (unsigned I = 0; I != SoleSize; ++I) {
           uint64_t Byte = SoleInst.extractBitsAsZExtValue(8, I * 8);
           CB.push_back(char(Byte));
@@ -2667,25 +2798,8 @@ void XtensaMCCodeEmitter::encodeInstruction(const MCInst &MI,
   //
   // AE_Sel_Inst, XtensaInst24, RRR_AE_SHIFT_Inst, RRR_AE_SHIFT64_Inst:
   //   simple byte0 <-> byte2 swap
-  if (Size == 3) {
-    bool NeedNibbleRearrange = needsNibbleRearrange(Opcode);
-    bool NeedByteSwap = needsByteSwap(Opcode);
-
-    if (NeedNibbleRearrange) {
-      uint32_t Val = Inst.extractBitsAsZExtValue(24, 0);
-      uint8_t b0 = Val & 0xFF;
-      uint8_t b1 = (Val >> 8) & 0xFF;
-      uint8_t b2 = (Val >> 16) & 0xFF;
-      uint8_t newB0 = (b0 & 0xF0) | (b2 & 0x0F);
-      uint8_t newB2 = ((b0 & 0x0F) << 4) | ((b2 >> 4) & 0x0F);
-      uint32_t NewVal = newB0 | (b1 << 8) | (newB2 << 16);
-      Inst.insertBits(NewVal, 0, 24);
-    } else if (NeedByteSwap) {
-      uint32_t Val = Inst.extractBitsAsZExtValue(32, 0);
-      uint32_t NewVal = ((Val & 0xFF) << 16) | (Val & 0xFF00) | ((Val >> 16) & 0xFF);
-      Inst.insertBits(NewVal, 0, 24);
-    }
-  }
+  if (Size == 3)
+    fixupSize3Encoding(Inst, Opcode, STI);
 
   if (IsLittleEndian) {
     // Little-endian insertion of Size bytes.

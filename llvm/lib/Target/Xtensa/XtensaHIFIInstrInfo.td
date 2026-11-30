@@ -1611,6 +1611,10 @@ let Predicates = [HasHIFI3] in {
                        "ae_and\t$r, $s, $t", []> { let DecoderNamespace = "XtensaHIFI3"; }
   def AE_OR_HIFI3 : RRR_Inst<0x04, 0x06, 0x01, (outs AEDR:$r), (ins AEDR:$s, AEDR:$t),
                       "ae_or\t$r, $s, $t", []> { let DecoderNamespace = "XtensaHIFI3"; }
+  let isCodeGenOnly = 1, Predicates = [HasHIFI3, HasNoHIFI5, HasSingleFloatNoLS] in {
+    def AE_OR_HIFI3_FPR : RRR_Inst<0x04, 0x06, 0x01, (outs FPR:$r), (ins FPR:$s, FPR:$t),
+                                   "ae_or\t$r, $s, $t", []>;
+  }
   def AE_XOR_HIFI3 : RRR_Inst<0x04, 0x0E, 0x01, (outs AEDR:$r), (ins AEDR:$s, AEDR:$t),
                        "ae_xor\t$r, $s, $t", []> { let DecoderNamespace = "XtensaHIFI3"; }
 

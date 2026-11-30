@@ -9,11 +9,14 @@ define float @test_fdiv(float %a, float %b) nounwind {
 ; TGL-NOT: __divsf3
 ; TGL: recip0.s
 ; TGL: divn.s
-; PTL: .literal .LCPI0_0, __divsf3
 ; PTL-LABEL: test_fdiv:
-; PTL-NOT: recip0.s
-; PTL: l32r {{a[0-9]+}}, .LCPI0_0
-; PTL: callx8
+; PTL-NOT: __divsf3
+; PTL: recip0.s
+; PTL: divn.s
+; ACE15-LABEL: test_fdiv:
+; ACE15-NOT: __divsf3
+; ACE15: recip0.s
+; ACE15: divn.s
   %r = fdiv float %a, %b
   ret float %r
 }
@@ -22,11 +25,14 @@ define float @test_fsqrt(float %a) nounwind {
 ; TGL-LABEL: test_fsqrt:
 ; TGL: rsqrt0.s
 ; TGL: sqrt0.s
-; PTL: .literal .LCPI1_0, sqrtf
 ; PTL-LABEL: test_fsqrt:
-; PTL-NOT: rsqrt0.s
-; PTL: l32r {{a[0-9]+}}, .LCPI1_0
-; PTL: callx8
+; PTL-NOT: sqrtf
+; PTL: rsqrt0.s
+; PTL: sqrt0.s
+; ACE15-LABEL: test_fsqrt:
+; ACE15-NOT: sqrtf
+; ACE15: rsqrt0.s
+; ACE15: sqrt0.s
   %r = call float @llvm.sqrt.f32(float %a)
   ret float %r
 }

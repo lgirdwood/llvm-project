@@ -96,12 +96,12 @@ def : Proc<"intel_tgl_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, F
                                FeatureDataCache, FeatureRelocatableVector, FeatureTimers3, FeaturePRID,
                                FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureHIFI3]>;
 
-// intel_ace15_adsp - ACE 1.5 Audio DSP (HiFi4)
-// Note: FeatureSingleFloat intentionally omitted - the Zephyr SDK GNU
-// assembler for this core does not recognize FP opcodes (ssi/lsi) or
-// FP registers (f0..f15), so emitting them breaks the assembly step.
+// intel_ace15_adsp - ACE 1.5 Audio DSP (HiFi4 + scalar/VFPU single-precision FP).
+// Scalar FP load/store/mov are lowered to valid 24-bit ops (AE_L32_I/WFR,
+// AE_OR), while int<->fp conversions and div/sqrt NR seeds use 88-bit Format-3
+// FLIX bundles matching HiFi4 encodings.
 def : Proc<"intel_ace15_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, FeatureLoop, FeatureSEXT,
-                                FeatureNSA, FeatureMul16, FeatureMul32, FeatureMul32High, FeatureDiv32, FeatureS32C1I,
+                                FeatureNSA, FeatureMul16, FeatureMul32, FeatureMul32High, FeatureDiv32, FeatureS32C1I, FeatureSingleFloat,
                                 FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                 FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt, FeatureDataCache,
                                 FeatureRelocatableVector, FeatureTimers1, FeaturePRID,
@@ -112,7 +112,7 @@ def : Proc<"intel_ace15_mtpm", [FeatureDensity, FeatureWindowed, FeatureBoolean,
                                 FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                 FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt, FeatureDataCache,
                                 FeatureRelocatableVector, FeatureTimers1, FeaturePRID,
-                                FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureHIFI4, FeatureSingleFloat]>;
+                                FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureHIFI4, FeatureHIFI4VFPU, FeatureSingleFloat]>;
 
 // intel_ace30_adsp - ACE 3.0 Audio DSP (HiFi4)
 def : Proc<"intel_ace30_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, FeatureLoop, FeatureSEXT,
