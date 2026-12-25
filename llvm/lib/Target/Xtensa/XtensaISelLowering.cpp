@@ -1866,33 +1866,37 @@ SDValue XtensaTargetLowering::LowerFDIV_S(SDValue Op,
 
   bool UseFlixNR = !Subtarget.hasSingleFloatLS();
   unsigned Recip0Opc = UseFlixNR ? Xtensa::RECIP0_S_FLIX : Xtensa::RECIP0_S;
-  unsigned Nexp01Opc = UseFlixNR ? Xtensa::NEXP01_S_FLIX : Xtensa::NEXP01_S;
 
-  // recip0.s r0, b — initial reciprocal estimate (1-input, 1-output)
-  SDValue R0 = SDValue(DAG.getMachineNode(Recip0Opc, DL, VT, Divisor), 0);
+  // IEEE-754 single-precision division via Newton-Raphson reciprocal refinement:
+  //   y0 = recip0.s(b)        (~8-bit reciprocal estimate of 1/b)
+  //   e0 = 1.0f - b * y0
+  //   y1 = y0 + y0 * e0       (~15-bit)
+  //   e1 = 1.0f - b * y1
+  //   y2 = y1 + y1 * e1       (24-bit full precision)
+  //   q0 = a * y2
+  //   r  = a - b * q0
+  //   q  = q0 + r * y2        (<= 0.5 ULP)
+  SDValue One = SDValue(
+      DAG.getMachineNode(Xtensa::CONST_S, DL, VT,
+                         DAG.getTargetConstant(1, DL, MVT::i32)),
+      0);
+  SDValue Y0 = SDValue(DAG.getMachineNode(Recip0Opc, DL, VT, Divisor), 0);
+  SDValue E0 =
+      SDValue(DAG.getMachineNode(Xtensa::MSUB_S, DL, VT, One, Divisor, Y0), 0);
+  SDValue Y1 =
+      SDValue(DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Y0, Y0, E0), 0);
+  SDValue E1 =
+      SDValue(DAG.getMachineNode(Xtensa::MSUB_S, DL, VT, One, Divisor, Y1), 0);
+  SDValue Y2 =
+      SDValue(DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Y1, Y1, E1), 0);
+  SDValue Q0 =
+      SDValue(DAG.getMachineNode(Xtensa::MUL_S, DL, VT, Dividend, Y2), 0);
+  SDValue R = SDValue(
+      DAG.getMachineNode(Xtensa::MSUB_S, DL, VT, Dividend, Divisor, Q0), 0);
+  SDValue Q =
+      SDValue(DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Q0, R, Y2), 0);
 
-  // nexp01.s x0, b — correction term x = 1 - b*r0 (1-input, 1-output)
-  SDValue X0 = SDValue(DAG.getMachineNode(Nexp01Opc, DL, VT, Divisor), 0);
-
-  // madd.s r0, x0, r0  →  r0 += x0 * r0  (first Newton-Raphson step)
-  // MADD_S: (outs FPR:$r), (ins FPR:$a, FPR:$s, FPR:$t), Constraints $r = $a
-  // getMachineNode: accumulator, multiplier1, multiplier2
-  SDValue R1 = SDValue(
-      DAG.getMachineNode(Xtensa::MADD_S, DL, VT, R0, X0, R0), 0);
-
-  // nexp01.s x1, b — second correction term
-  SDValue X1 = SDValue(DAG.getMachineNode(Nexp01Opc, DL, VT, Divisor), 0);
-
-  // madd.s r1, x1, r1  →  r1 += x1 * r1  (second refinement)
-  SDValue R2 = SDValue(
-      DAG.getMachineNode(Xtensa::MADD_S, DL, VT, R1, X1, R1), 0);
-
-  // divn.s result, a, r2  →  result = a * r2
-  // DIVN_S: (outs FPR:$r), (ins FPR:$s, FPR:$t): 2 inputs
-  SDValue Result = SDValue(
-      DAG.getMachineNode(Xtensa::DIVN_S, DL, VT, Dividend, R2), 0);
-
-  return Result;
+  return Q;
 }
 
 /// LowerFSQRT_S - Implement IEEE-754 single-precision square-root using
@@ -1907,28 +1911,41 @@ SDValue XtensaTargetLowering::LowerFSQRT_S(SDValue Op,
   SDValue Operand = Op.getOperand(0); // a
 
   bool UseFlixNR = !Subtarget.hasSingleFloatLS();
-  unsigned Sqrt0Opc = UseFlixNR ? Xtensa::SQRT0_S_FLIX : Xtensa::SQRT0_S;
   unsigned Rsqrt0Opc = UseFlixNR ? Xtensa::RSQRT0_S_FLIX : Xtensa::RSQRT0_S;
 
-  // Initial estimates (both 1-input, 1-output)
-  SDValue Sqrt0 = SDValue(DAG.getMachineNode(Sqrt0Opc, DL, VT, Operand), 0);
-  SDValue Rsqrt0 = SDValue(DAG.getMachineNode(Rsqrt0Opc, DL, VT, Operand), 0);
+  // Newton-Raphson reciprocal-sqrt:
+  //   y0 = rsqrt0.s(a)        (~8-bit estimate of 1/sqrt(a))
+  //   h  = 0.5f * a
+  //   y1 = y0 + y0 * (0.5f - h * y0 * y0)
+  //   y2 = y1 + y1 * (0.5f - h * y1 * y1)
+  //   s  = (a == 0.0f) ? 0.0f : (a * y2)
+  SDValue Half = DAG.getConstantFP(0.5f, DL, VT);
+  SDValue Zero = SDValue(
+      DAG.getMachineNode(Xtensa::CONST_S, DL, VT,
+                         DAG.getTargetConstant(0, DL, MVT::i32)),
+      0);
+  SDValue Y0 = SDValue(DAG.getMachineNode(Rsqrt0Opc, DL, VT, Operand), 0);
+  SDValue H =
+      SDValue(DAG.getMachineNode(Xtensa::MUL_S, DL, VT, Half, Operand), 0);
 
-  // madd.s sqrt0, rsqrt0, sqrt0  →  sqrt0  += rsqrt0 * sqrt0
-  // MADD_S: (ins FPR:$a, FPR:$s, FPR:$t), Constraints $r = $a
-  SDValue Sqrt1 = SDValue(
-      DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Sqrt0, Rsqrt0, Sqrt0), 0);
+  SDValue Y0Sq =
+      SDValue(DAG.getMachineNode(Xtensa::MUL_S, DL, VT, Y0, Y0), 0);
+  SDValue E0 =
+      SDValue(DAG.getMachineNode(Xtensa::MSUB_S, DL, VT, Half, H, Y0Sq), 0);
+  SDValue Y1 =
+      SDValue(DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Y0, Y0, E0), 0);
 
-  // madd.s rsqrt0, sqrt1, rsqrt0  →  rsqrt0 += sqrt1 * rsqrt0
-  SDValue Rsqrt1 = SDValue(
-      DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Rsqrt0, Sqrt1, Rsqrt0), 0);
+  SDValue Y1Sq =
+      SDValue(DAG.getMachineNode(Xtensa::MUL_S, DL, VT, Y1, Y1), 0);
+  SDValue E1 =
+      SDValue(DAG.getMachineNode(Xtensa::MSUB_S, DL, VT, Half, H, Y1Sq), 0);
+  SDValue Y2 =
+      SDValue(DAG.getMachineNode(Xtensa::MADD_S, DL, VT, Y1, Y1, E1), 0);
 
-  // mul.s result, a, rsqrt1  →  result = a * rsqrt1  ≈ sqrt(a)
-  // MUL_S: (ins FPR:$s, FPR:$t): 2 inputs
-  SDValue Result = SDValue(
-      DAG.getMachineNode(Xtensa::MUL_S, DL, VT, Operand, Rsqrt1), 0);
+  SDValue S =
+      SDValue(DAG.getMachineNode(Xtensa::MUL_S, DL, VT, Operand, Y2), 0);
 
-  return Result;
+  return DAG.getSelectCC(DL, Operand, Zero, Zero, S, ISD::SETEQ);
 }
 
 SDValue XtensaTargetLowering::LowerOperation(SDValue Op,

@@ -55,7 +55,9 @@ XtensaInstrInfo::XtensaInstrInfo(const XtensaSubtarget &STI)
 
 Register XtensaInstrInfo::isLoadFromStackSlot(const MachineInstr &MI,
                                               int &FrameIndex) const {
-  if (MI.getOpcode() == Xtensa::L32I) {
+  unsigned Opc = MI.getOpcode();
+  if (Opc == Xtensa::L32I || Opc == Xtensa::LSI ||
+      Opc == Xtensa::AE_L32_I_HIFI4_FPR) {
     if (MI.getOperand(1).isFI() && MI.getOperand(2).isImm() &&
         MI.getOperand(2).getImm() == 0) {
       FrameIndex = MI.getOperand(1).getIndex();
@@ -67,7 +69,9 @@ Register XtensaInstrInfo::isLoadFromStackSlot(const MachineInstr &MI,
 
 Register XtensaInstrInfo::isStoreToStackSlot(const MachineInstr &MI,
                                              int &FrameIndex) const {
-  if (MI.getOpcode() == Xtensa::S32I) {
+  unsigned Opc = MI.getOpcode();
+  if (Opc == Xtensa::S32I || Opc == Xtensa::SSI ||
+      Opc == Xtensa::AE_S32_L_I_HIFI4_FPR) {
     if (MI.getOperand(1).isFI() && MI.getOperand(2).isImm() &&
         MI.getOperand(2).getImm() == 0) {
       FrameIndex = MI.getOperand(1).getIndex();
