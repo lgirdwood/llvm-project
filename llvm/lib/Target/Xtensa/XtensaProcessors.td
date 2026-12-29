@@ -196,7 +196,7 @@ def : Proc<"mtk_mt8195_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, 
                                 FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                 FeatureHighPriInterruptsLevel4, FeatureCoprocessor, FeatureInterrupt,
                                 FeatureDataCache, FeatureRelocatableVector, FeatureTimers3, FeaturePRID,
-                                FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureRegionProtection, FeatureHIFI4]>;
+                                FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureRegionProtection, FeatureHIFI4, FeatureHIFI4VFPU]>;
 
 // mtk_mt8196_adsp - MediaTek MT8196 Audio DSP (HiFi3, no S32C1I, no Mul32High)
 def : Proc<"mtk_mt8196_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, FeatureLoop, FeatureSEXT,
@@ -214,7 +214,7 @@ def : Proc<"mtk_mt8365_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, 
                                 FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                 FeatureHighPriInterruptsLevel4, FeatureCoprocessor, FeatureInterrupt,
                                 FeatureDataCache, FeatureRelocatableVector, FeatureTimers3, FeaturePRID,
-                                FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureRegionProtection, FeatureHIFI4]>;
+                                FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureRegionProtection, FeatureHIFI4, FeatureHIFI4VFPU]>;
 
 //===----------------------------------------------------------------------===//
 // NXP Audio DSP processors
@@ -227,7 +227,7 @@ def : Proc<"nxp_imx_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, Fea
                              FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                              FeatureHighPriInterruptsLevel4, FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt,
                              FeatureDataCache, FeatureRelocatableVector, FeatureTimers2, FeaturePRID,
-                             FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureHIFI4]>;
+                             FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureHIFI4, FeatureHIFI4VFPU]>;
 
 // nxp_imx8m_adsp - NXP i.MX8M Audio DSP (HiFi4)
 def : Proc<"nxp_imx8m_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, FeatureLoop, FeatureSEXT,
@@ -236,7 +236,7 @@ def : Proc<"nxp_imx8m_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, F
                                FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                FeatureHighPriInterruptsLevel4, FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt,
                                FeatureDataCache, FeatureRelocatableVector, FeatureTimers2, FeaturePRID,
-                               FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureHIFI4]>;
+                               FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureHIFI4, FeatureHIFI4VFPU]>;
 
 // nxp_imx8ulp_adsp - NXP i.MX8ULP Audio DSP (HiFi4, DFPAccel)
 def : Proc<"nxp_imx8ulp_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, FeatureLoop, FeatureSEXT,
@@ -245,7 +245,7 @@ def : Proc<"nxp_imx8ulp_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean,
                                  FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                  FeatureHighPriInterruptsLevel4, FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt,
                                  FeatureDataCache, FeatureRelocatableVector, FeatureTimers2, FeaturePRID,
-                                 FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureMAC16, FeatureHIFI4]>;
+                                 FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureMAC16, FeatureHIFI4, FeatureHIFI4VFPU]>;
 
 // nxp_rt500_adsp - NXP RT500 Audio DSP (HiFi3, no Mul16)
 def : Proc<"nxp_rt500_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, FeatureLoop, FeatureSEXT,
@@ -263,7 +263,7 @@ def : Proc<"nxp_rt600_adsp", [FeatureDensity, FeatureWindowed, FeatureBoolean, F
                                FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                FeatureHighPriInterruptsLevel4, FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt,
                                FeatureDataCache, FeatureRelocatableVector, FeatureTimers2, FeaturePRID,
-                               FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureMAC16, FeatureHIFI4]>;
+                               FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureMAC16, FeatureHIFI4, FeatureHIFI4VFPU]>;
 
 // nxp_rt700_hifi1 - NXP RT700 HiFi1 core (HiFi3, no booleans, no Mul16/Mul32, no DCache)
 def : Proc<"nxp_rt700_hifi1", [FeatureDensity, FeatureWindowed, FeatureLoop, FeatureSEXT,
@@ -281,4 +281,4 @@ def : Proc<"nxp_rt700_hifi4", [FeatureDensity, FeatureWindowed, FeatureBoolean, 
                                 FeatureTHREADPTR, FeatureDebug, FeatureException, FeatureHighPriInterrupts,
                                 FeatureHighPriInterruptsLevel4, FeatureHighPriInterruptsLevel5, FeatureCoprocessor, FeatureInterrupt,
                                 FeatureDataCache, FeatureRelocatableVector, FeatureTimers2, FeaturePRID,
-                                FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureMAC16, FeatureHIFI4]>;
+                                FeatureRegionProtection, FeatureMINMAX, FeatureCLAMPS, FeatureMiscSR, FeatureMAC16, FeatureHIFI4, FeatureHIFI4VFPU]>;
